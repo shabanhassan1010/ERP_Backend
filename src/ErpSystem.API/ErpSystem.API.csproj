@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <!-- Names the user-secrets file on the developer's PC, where the connection string lives. -->
+    <UserSecretsId>erpsystem-api</UserSecretsId>
+  </PropertyGroup>
+
   <!-- Infrastructure is referenced only so Program.cs can register it. Controllers use Application only. -->
   <ItemGroup>
     <ProjectReference Include="..\ErpSystem.Application\ErpSystem.Application.csproj" />
@@ -8,6 +13,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- EF Core asks the startup project for this package when it creates a migration. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Controllers\" />
+    <Folder Include="Middleware\" />
   </ItemGroup>
 
 </Project>

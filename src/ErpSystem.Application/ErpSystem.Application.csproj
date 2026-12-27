@@ -9,17 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Features\Collaboration\" />
-    <Folder Include="Features\Identity\" />
-    <Folder Include="Features\Organisation\" />
-    <Folder Include="Features\SharedService\" />
-    <Folder Include="Features\Sla\" />
-    <Folder Include="Features\Teams\" />
-    <Folder Include="Features\WorkDomains\" />
-    <Folder Include="Features\Workflow\" />
-    <Folder Include="Features\WorkItems\" />
-    <Folder Include="Interfaces\" />
-    <Folder Include="Services\" />
+    <Folder Include="Behaviors\" />
   </ItemGroup>
 
 </Project>

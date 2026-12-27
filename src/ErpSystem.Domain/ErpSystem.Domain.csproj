@@ -1,15 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk"><!-- Domain depends on nothing: no projects and no packages. -->
+<Project Sdk="Microsoft.NET.Sdk">
 
-
+  <!-- The only package here: it holds IdentityUser, the base class of ApplicationUser. No EF Core in Domain. -->
   <ItemGroup>
-    <Folder Include="Collaboration\" />
-    <Folder Include="Common\" />
-    <Folder Include="Organisation\" />
-    <Folder Include="SharedService\" />
-    <Folder Include="Sla\" />
-    <Folder Include="Teams\" />
-    <Folder Include="WorkDomains\" />
-    <Folder Include="Workflow\" />
-    <Folder Include="WorkItems\" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Stores" />
   </ItemGroup>
+
 </Project>
