@@ -1,8 +1,12 @@
 #region
+using ErpSystem.Application.Interfaces;
+using ErpSystem.Application.Interfaces.IRepository;
 using ErpSystem.Domain.Identity;
 using ErpSystem.Infrastructure.DBContext;
+using ErpSystem.Infrastructure.Repositories;
 using ErpSystem.Infrastructure.Security;
 using ErpSystem.Infrastructure.Seed;
+using ErpSystem.Infrastructure.Service;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +37,9 @@ public static class ModuleInfrastructureDependencies
                 options.Password.RequireDigit = true;
                 options.Password.RequireLowercase = false;         // true by default
                 options.Password.RequireNonAlphanumeric = false;   // true by default
+
+                options.Lockout.MaxFailedAccessAttempts = 5;                        // 5 wrong passwords in a row
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);   // then no sign-in for 5 minutes
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<ErpSystemDbContext>()        // saves the users with our DbContext
@@ -42,6 +49,24 @@ public static class ModuleInfrastructureDependencies
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 220_000);
 
         services.AddScoped<FirstSystemAdminSeeder>();
+        #endregion
+
+        #region Tokens
+        // The key signs the tokens: whoever has it can make a token for any person. So it is a secret, like the connection string.
+        var jwtSection = configuration.GetSection(JwtSettings.SectionName);
+        var jwtSettings = jwtSection.Get<JwtSettings>() ?? new JwtSettings();
+        if (!jwtSettings.HasGoodSigningKey())
+            throw new InvalidOperationException("The setting 'Jwt:SigningKey' is missing or too short. It must be at least 32 random bytes in Base64. Add it to user-secrets on your PC, or to the environment variables on the server.");
+
+        services.Configure<JwtSettings>(jwtSection);
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddSingleton(TimeProvider.System);   // the clock. Classes ask for TimeProvider, so tests can give them another one
+        #endregion
+
+        #region Repositories
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         #endregion
 
         return services;

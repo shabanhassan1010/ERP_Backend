@@ -1,3 +1,5 @@
+using ErpSystem.API;
+using ErpSystem.API.Middleware;
 using ErpSystem.Application;
 using ErpSystem.Infrastructure;
 using ErpSystem.Infrastructure.Seed;
@@ -7,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationDependencies();
 builder.Services.AddInfrastructureDependencies(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddApiDependencies();   // controllers and the limit of sign-in tries
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
@@ -22,6 +24,9 @@ using (var scope = app.Services.CreateScope())
     await seeder.SeedAsync();
 }
 
+// First, so it catches the errors of everything after it.
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();   // /openapi/v1.json: the list of endpoints, as JSON
@@ -31,6 +36,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 
 app.MapControllers();  // map routes to the controllers , so the API can answer requests
 app.MapHealthChecks("/health");   // answers "Healthy" when the API is running

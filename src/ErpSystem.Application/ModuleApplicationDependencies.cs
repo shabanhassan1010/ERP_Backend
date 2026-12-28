@@ -1,12 +1,26 @@
+#region
+using System.Reflection;
+using ErpSystem.Application.Behaviors;
+using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+#endregion
 
 namespace ErpSystem.Application;
 
 public static class ModuleApplicationDependencies
 {
-    // Empty for now: MediatR and FluentValidation are added with the first feature.
     public static IServiceCollection AddApplicationDependencies(this IServiceCollection services)
     {
+        var assembly = Assembly.GetExecutingAssembly();
+
+        // Finds every handler and validator in this project, so a new feature needs no line here.
+        services.AddMediatR(options =>
+        {
+            options.RegisterServicesFromAssembly(assembly);
+            options.AddOpenBehavior(typeof(ValidationBehavior<,>));   // <,> = for every request
+        });
+        services.AddValidatorsFromAssembly(assembly);
+
         return services;
     }
 }

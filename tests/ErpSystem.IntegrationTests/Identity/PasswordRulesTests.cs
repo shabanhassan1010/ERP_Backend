@@ -45,9 +45,13 @@ public class PasswordRulesTests
     #region Private Methods
     private static ServiceProvider CreateServices()
     {
-        // The connection string is only a placeholder: these tests never open it.
+        // Placeholders: these tests never open the database and never make a token.
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = "Server=not-used" })
+            .AddInMemoryCollection(new Dictionary<string, string?> 
+            {
+                ["ConnectionStrings:DefaultConnection"] = "Server=not-used",
+                ["Jwt:SigningKey"] = Convert.ToBase64String(new byte[32])
+            })
             .Build();
 
         var services = new ServiceCollection();

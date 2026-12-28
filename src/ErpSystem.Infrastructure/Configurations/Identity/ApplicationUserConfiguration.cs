@@ -13,5 +13,11 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         // It allows an empty user name; we don't, because people sign in with it.
         entity.Property(e => e.UserName).IsRequired();
         entity.Property(e => e.NormalizedUserName).IsRequired();
+
+        // People can sign in with their email, so one email belongs to one login only. Identity makes this index without IsUnique.
+        // The filter lets many logins have no email, such as the first admin.
+        entity.HasIndex(e => e.NormalizedEmail).HasDatabaseName("EmailIndex")
+            .IsUnique()
+            .HasFilter("([NormalizedEmail] IS NOT NULL)");
     }
 }
