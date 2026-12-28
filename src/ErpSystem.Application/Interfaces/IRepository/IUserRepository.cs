@@ -1,3 +1,4 @@
+using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Domain.Identity;
 
 namespace ErpSystem.Application.Interfaces.IRepository;
@@ -5,12 +6,23 @@ namespace ErpSystem.Application.Interfaces.IRepository;
 public interface IUserRepository
 {
     Task<ApplicationUser?> FindByUserNameOrEmailAsync(string userNameOrEmail);
+    Task<ApplicationUser?> FindByIdAsync(Guid userId);
+
+    // Read at every request, so it brings two columns only. null = the login does not exist.
+    Task<LoginState?> GetLoginStateAsync(Guid userId, CancellationToken cancellationToken);
 
     // The user can be null: the check then takes the same time and answers false.
     Task<bool> CheckPasswordAsync(ApplicationUser? user, string password);
 
-    Task RecordWrongPasswordAsync(Guid userId);
+    // True = this was one wrong try too many, and the login is locked now.
+    Task<bool> RecordWrongPasswordAsync(Guid userId);
     Task ClearWrongPasswordsAsync(Guid userId);
+
+    // Checks the password rules, then saves the new hash. The list has the rules that failed; empty = changed.
+    Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword);
+
+    // Every access token that was made before this moment stops working.
+    Task ChangeSecurityStampAsync(Guid userId);
 
     Task<IList<string>> GetRolesAsync(ApplicationUser user);
     Task<int?> GetEmployeeIdAsync(Guid userId, CancellationToken cancellationToken);   // null = a login without an employee

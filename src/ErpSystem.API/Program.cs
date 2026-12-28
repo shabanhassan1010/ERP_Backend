@@ -1,4 +1,5 @@
 using ErpSystem.API;
+using ErpSystem.API.Helper;
 using ErpSystem.API.Middleware;
 using ErpSystem.Application;
 using ErpSystem.Infrastructure;
@@ -9,8 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationDependencies();
 builder.Services.AddInfrastructureDependencies(builder.Configuration);
 
-builder.Services.AddApiDependencies();   // controllers and the limit of sign-in tries
-builder.Services.AddOpenApi();
+builder.Services.AddApiDependencies();   // controllers, the check of the access token, the limit of sign-in tries
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<SwaggerTokenTransformer>());
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
@@ -29,7 +30,7 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();   // /openapi/v1.json: the list of endpoints, as JSON
+    app.MapOpenApi().AllowAnonymous();   // /openapi/v1.json: the list of endpoints, as JSON
 
     // /swagger: a page that draws that list, to try the endpoints by hand. Not on the server.
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "ErpSystem API v1"));
@@ -38,7 +39,12 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRateLimiter();
 
+// The order matters: who are you, then is your first password changed, then may you open this endpoint.
+app.UseAuthentication();
+app.UseMiddleware<PasswordChangeRequiredMiddleware>();
+app.UseAuthorization();
+
 app.MapControllers();  // map routes to the controllers , so the API can answer requests
-app.MapHealthChecks("/health");   // answers "Healthy" when the API is running
+app.MapHealthChecks("/health").AllowAnonymous();   // answers "Healthy" when the API is running
 
 app.Run();

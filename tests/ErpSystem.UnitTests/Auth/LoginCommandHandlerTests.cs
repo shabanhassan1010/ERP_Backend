@@ -14,14 +14,14 @@ public class LoginCommandHandlerTests
 {
     #region Setup
     private readonly Mock<IUnitOfWork> _unitOfWork = new() { DefaultValue = DefaultValue.Mock };   // its repositories are mocks too
-    private readonly Mock<ITokenService> _tokenService = new();
+    private readonly Mock<ISessionService> _sessionService = new();
     private readonly LoginCommandHandler _handler;
-    private readonly ApplicationUser _mona = new() { Id = Guid.NewGuid(), UserName = "mona", MustChangePassword = true };
+    private readonly ApplicationUser _mona = new() { Id = Guid.NewGuid(), UserName = "mona" };
     private readonly LoginCommand _command = new() { UserNameOrEmail = " mona ", Password = "Blue7River" };
 
     public LoginCommandHandlerTests()
     {
-        _handler = new LoginCommandHandler(_unitOfWork.Object, _tokenService.Object, TimeProvider.System, NullLogger<LoginCommandHandler>.Instance);
+        _handler = new LoginCommandHandler(_unitOfWork.Object, _sessionService.Object, TimeProvider.System, NullLogger<LoginCommandHandler>.Instance);
     }
 
     private void MonaExists(bool passwordIsCorrect)
@@ -34,29 +34,22 @@ public class LoginCommandHandlerTests
     {
         var exception = await Assert.ThrowsAsync<AuthenticationFailedException>(() => _handler.Handle(_command, CancellationToken.None));
         Assert.Equal(LoginCommandHandler.RefusedMessage, exception.Message);
-        _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);   // no session was made
+        _sessionService.Verify(x => x.StartAsync(It.IsAny<ApplicationUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }
     #endregion
 
     [Fact]
-    public async Task Handle_Should_ReturnTokensAndSaveOnlyTheHash_When_PasswordIsCorrect()
+    public async Task Handle_Should_ClearTheCountAndStartASession_When_PasswordIsCorrect()
     {
         MonaExists(passwordIsCorrect: true);
         _mona.AccessFailedCount = 3;
-        IList<string> roles = ["HrAdmin", "Employee"];
-        _unitOfWork.Setup(x => x.Users.GetRolesAsync(_mona)).ReturnsAsync(roles);
-        _unitOfWork.Setup(x => x.Users.GetEmployeeIdAsync(_mona.Id, It.IsAny<CancellationToken>())).ReturnsAsync(7);
-        _tokenService.Setup(x => x.CreateAccessToken(_mona, 7, roles)).Returns(new AccessTokenResult("access", DateTime.UtcNow));
-        _tokenService.Setup(x => x.CreateRefreshToken(It.IsAny<DateTime>())).Returns(new RefreshTokenResult("refresh", "hash", DateTime.UtcNow));
+        var session = new LoginResult(new LoginResponse(), new RefreshTokenResult("refresh", "hash", DateTime.UtcNow));
+        _sessionService.Setup(x => x.StartAsync(_mona, It.IsAny<CancellationToken>())).ReturnsAsync(session);
 
         var result = await _handler.Handle(_command, CancellationToken.None);
 
-        Assert.Equal("access", result.Response.AccessToken);
-        Assert.True(result.Response.MustChangePassword);
+        Assert.Same(session, result);
         _unitOfWork.Verify(x => x.Users.ClearWrongPasswordsAsync(_mona.Id), Times.Once);
-        _unitOfWork.Verify(x => x.RefreshTokens.Add(It.Is<RefreshToken>(t =>
-            t.UserId == _mona.Id && t.TokenHash == "hash" && t.SessionStartedAt != default)), Times.Once);
-        _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

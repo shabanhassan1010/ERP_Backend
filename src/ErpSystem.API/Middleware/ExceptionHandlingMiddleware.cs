@@ -37,6 +37,10 @@ public class ExceptionHandlingMiddleware
         {
             await WriteAsync(context, StatusCodes.Status401Unauthorized, exception.Message);
         }
+        catch (BusinessException exception)
+        {
+            await WriteAsync(context, StatusCodes.Status422UnprocessableEntity, exception.Message);
+        }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
             // The person closed the page. Nobody is waiting for an answer, and it is not an error.

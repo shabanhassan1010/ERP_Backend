@@ -9,4 +9,7 @@ public interface IUnitOfWork
     IRefreshTokenRepository RefreshTokens { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+
+    // For work with more than one save: all of it is kept, or nothing.
+    Task ExecuteInTransactionAsync(Func<Task> work, CancellationToken cancellationToken);
 }
