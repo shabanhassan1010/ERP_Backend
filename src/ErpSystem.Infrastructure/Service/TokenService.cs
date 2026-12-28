@@ -41,7 +41,7 @@ public class TokenService : ITokenService
             ["jti"] = Guid.NewGuid().ToString(),      // a different number for each token
             ["role"] = roles.ToArray(),               // all the roles, not only the first
 
-            // Changes with the password, the roles or a disabled login, so the server can stop an old token (used from LG-03 on).
+            // Changes with the password, the roles or a disabled login, so the server can stop an old token.
             // A hash of it, because the token can be read and Identity uses the real stamp in its own codes.
             ["stamp"] = Hash(user.SecurityStamp ?? string.Empty)
         };
@@ -61,6 +61,13 @@ public class TokenService : ITokenService
         });
 
         return new AccessTokenResult(token, expiresAt);
+    }
+    #endregion
+
+    #region Stamp
+    public bool IsCurrentStamp(string? stampInToken, string? securityStamp)
+    {
+        return stampInToken == Hash(securityStamp ?? string.Empty);
     }
     #endregion
 

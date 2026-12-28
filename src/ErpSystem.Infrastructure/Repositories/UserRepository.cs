@@ -1,4 +1,5 @@
 #region
+using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Application.Interfaces.IRepository;
 using ErpSystem.Domain.Identity;
 using ErpSystem.Infrastructure.DBContext;
@@ -35,6 +36,11 @@ public class UserRepository : IUserRepository
             ?? await _userManager.FindByEmailAsync(userNameOrEmail);
     }
 
+    public async Task<ApplicationUser?> FindByIdAsync(Guid userId)
+    {
+        return await _userManager.FindByIdAsync(userId.ToString());
+    }
+
     public async Task<bool> CheckPasswordAsync(ApplicationUser? user, string password)
     {
         if (user is not null)
@@ -50,7 +56,7 @@ public class UserRepository : IUserRepository
 
     // One UPDATE in the database, not "read, add 1, save": many tries at the same moment are all counted.
     // No CancellationToken: closing the connection quickly must not save a guess from being counted.
-    public async Task RecordWrongPasswordAsync(Guid userId)
+    public async Task<bool> RecordWrongPasswordAsync(Guid userId)
     {
         var now = _timeProvider.GetUtcNow();
         var maxTries = _userManager.Options.Lockout.MaxFailedAccessAttempts;
@@ -61,6 +67,8 @@ public class UserRepository : IUserRepository
             .ExecuteUpdateAsync(update => update
                 .SetProperty(u => u.LockoutEnd, u => u.AccessFailedCount + 1 >= maxTries ? lockedUntil : u.LockoutEnd)
                 .SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1 >= maxTries ? 0 : u.AccessFailedCount + 1));
+
+        return await _context.Users.AnyAsync(u => u.Id == userId && u.LockoutEnd > now);
     }
 
     public async Task ClearWrongPasswordsAsync(Guid userId)
@@ -68,6 +76,41 @@ public class UserRepository : IUserRepository
         await _context.Users
             .Where(u => u.Id == userId)
             .ExecuteUpdateAsync(update => update.SetProperty(u => u.AccessFailedCount, 0));
+    }
+    #endregion
+
+    #region Every request
+    public async Task<LoginState?> GetLoginStateAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.Users
+            .Where(u => u.Id == userId)
+            .Select(u => new LoginState(u.SecurityStamp, u.MustChangePassword))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task ChangeSecurityStampAsync(Guid userId)
+    {
+        // ConcurrencyStamp too: if another request read this login before us, its save is refused and can't bring the old stamp back.
+        var newStamp = Guid.NewGuid().ToString();
+        var newConcurrencyStamp = Guid.NewGuid().ToString();
+        await _context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(u => u.SecurityStamp, newStamp)
+                .SetProperty(u => u.ConcurrencyStamp, newConcurrencyStamp));
+    }
+    #endregion
+
+    #region Change password
+    public async Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword)
+    {
+        // Saved together with the new hash, in the same UPDATE.
+        user.MustChangePassword = false;
+        user.AccessFailedCount = 0;
+
+        // Identity checks our password rules, makes the new hash and a new SecurityStamp, then saves.
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        return result.Errors.Select(e => e.Description).ToList();
     }
     #endregion
 

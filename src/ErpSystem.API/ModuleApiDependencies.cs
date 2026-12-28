@@ -1,6 +1,8 @@
 #region
 using System.Threading.RateLimiting;
+using ErpSystem.API.Services;
 using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 #endregion
@@ -25,6 +27,12 @@ public static class ModuleApiDependencies
                 options.InvalidModelStateResponseFactory = _ =>
                     new BadRequestObjectResult(new ErrorResponse { Message = "The request is not correct JSON." });
             });
+        #endregion
+
+        #region Who is signed in
+        services.AddTokenAuthentication();
+        services.AddHttpContextAccessor();   // lets CurrentUser read the request
+        services.AddScoped<ICurrentUser, CurrentUser>();
         #endregion
 
         #region Rate limiting

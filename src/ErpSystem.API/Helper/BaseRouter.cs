@@ -9,5 +9,6 @@ public static class BaseRouter
     {
         public const string Base = Rule + "/auth";
         public const string Login = Base + "/login";
+        public const string ChangePassword = Base + "/change-password";
     }
 }

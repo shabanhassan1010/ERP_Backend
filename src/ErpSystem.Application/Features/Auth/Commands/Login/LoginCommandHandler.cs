@@ -1,8 +1,6 @@
 #region
-using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Exceptions;
-using ErpSystem.Domain.Identity;
 using MediatR;
 using Microsoft.Extensions.Logging;
 #endregion
@@ -16,24 +14,24 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResult>
 
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ITokenService _tokenService;
+    private readonly ISessionService _sessionService;
     private readonly TimeProvider _timeProvider;   // the clock. Tests can move it
     private readonly ILogger<LoginCommandHandler> _logger;
     #endregion
 
     #region Constructor
-    public LoginCommandHandler(IUnitOfWork unitOfWork, ITokenService tokenService, TimeProvider timeProvider, ILogger<LoginCommandHandler> logger)
+    public LoginCommandHandler(IUnitOfWork unitOfWork, ISessionService sessionService, TimeProvider timeProvider, ILogger<LoginCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
-        _tokenService = tokenService;
+        _sessionService = sessionService;
         _timeProvider = timeProvider;
         _logger = logger;
     }
     #endregion
 
     public async Task<LoginResult> Handle(LoginCommand request, CancellationToken cancellationToken)
-    { 
-        var now = _timeProvider.GetUtcNow();     // get the time once, so the access token and refresh token have the same start time
+    {
+        var now = _timeProvider.GetUtcNow();
 
         // 1. Find the login and check the password. Both happen for every try, so every refusal takes about the same time.
         var user = await _unitOfWork.Users.FindByUserNameOrEmailAsync(request.UserNameOrEmail.Trim());
@@ -65,29 +63,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResult>
         if (user.AccessFailedCount > 0)
             await _unitOfWork.Users.ClearWrongPasswordsAsync(user.Id);
 
-        // 4. The two tokens.
-        var roles = await _unitOfWork.Users.GetRolesAsync(user);
-        var employeeId = await _unitOfWork.Users.GetEmployeeIdAsync(user.Id, cancellationToken);
-        var accessToken = _tokenService.CreateAccessToken(user, employeeId, roles);
-        var refreshToken = _tokenService.CreateRefreshToken(now.UtcDateTime);
-
-        // 5. Save the hash of the refresh token. The access token is not saved anywhere.
-        _unitOfWork.RefreshTokens.Add(new RefreshToken
-        {
-            UserId = user.Id,
-            TokenHash = refreshToken.TokenHash,
-            ExpiresAt = refreshToken.ExpiresAt,
-            SessionStartedAt = now.UtcDateTime,
-            CreatedAt = now.UtcDateTime
-        });
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var response = new LoginResponse
-        {
-            AccessToken = accessToken.Token,
-            AccessTokenExpiresAt = accessToken.ExpiresAt,
-            MustChangePassword = user.MustChangePassword
-        };
-        return new LoginResult(response, refreshToken);
+        // 4. The two tokens, and the row of the session.
+        return await _sessionService.StartAsync(user, cancellationToken);
     }
 }

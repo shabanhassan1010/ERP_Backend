@@ -1,6 +1,8 @@
 #region
 using System.Reflection;
 using ErpSystem.Application.Behaviors;
+using ErpSystem.Application.Features.Auth;
+using ErpSystem.Application.Interfaces;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 #endregion
@@ -20,6 +22,8 @@ public static class ModuleApplicationDependencies
             options.AddOpenBehavior(typeof(ValidationBehavior<,>));   // <,> = for every request
         });
         services.AddValidatorsFromAssembly(assembly);
+
+        services.AddScoped<ISessionService, SessionService>();
 
         return services;
     }

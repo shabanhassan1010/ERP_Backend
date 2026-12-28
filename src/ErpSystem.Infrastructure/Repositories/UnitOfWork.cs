@@ -1,6 +1,7 @@
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Application.Interfaces.IRepository;
 using ErpSystem.Infrastructure.DBContext;
+using Microsoft.EntityFrameworkCore;
 
 namespace ErpSystem.Infrastructure.Repositories;
 
@@ -21,5 +22,13 @@ public class UnitOfWork : IUnitOfWork
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
         return await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ExecuteInTransactionAsync(Func<Task> work, CancellationToken cancellationToken)
+    {
+        // If work throws, we never reach Commit, and the database takes everything back.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await work();
+        await transaction.CommitAsync(cancellationToken);
     }
 }

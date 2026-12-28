@@ -1,9 +1,11 @@
 #region
 using ErpSystem.API.Helper;
 using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Features.Auth.Commands.ChangePassword;
 using ErpSystem.Application.Features.Auth.Commands.Login;
 using ErpSystem.Application.Features.Auth.DTOs;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 #endregion
@@ -28,6 +30,7 @@ public class AuthController : ControllerBase
 
     #region Login
     [HttpPost(BaseRouter.AuthRouter.Login)]
+    [AllowAnonymous]   // the only way in without a token
     [EnableRateLimiting(ModuleApiDependencies.LoginRateLimit)]   // 40 tries a minute from one address
     [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -39,6 +42,23 @@ public class AuthController : ControllerBase
 
         WriteRefreshTokenCookie(result.RefreshToken);
         return Ok(new ApiResponse<LoginResponse> { Data = result.Response, Success = true, Message = "Signed in." });
+    }
+    #endregion
+
+    #region Change password
+    [HttpPost(BaseRouter.AuthRouter.ChangePassword)]
+    [AllowBeforePasswordChange]
+    [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<LoginResponse>>> ChangePassword([FromBody] ChangePasswordCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+
+        // The old tokens stopped with the old password. These new ones let this device continue without a new sign-in.
+        WriteRefreshTokenCookie(result.RefreshToken);
+        return Ok(new ApiResponse<LoginResponse> { Data = result.Response, Success = true, Message = "Password changed." });
     }
     #endregion
 
