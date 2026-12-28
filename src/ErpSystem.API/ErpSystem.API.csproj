@@ -5,6 +5,17 @@
     <UserSecretsId>erpsystem-api</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Remove="Controllers\**" />
+    <Compile Remove="Middleware\**" />
+    <Content Remove="Controllers\**" />
+    <Content Remove="Middleware\**" />
+    <EmbeddedResource Remove="Controllers\**" />
+    <EmbeddedResource Remove="Middleware\**" />
+    <None Remove="Controllers\**" />
+    <None Remove="Middleware\**" />
+  </ItemGroup>
+
   <!-- Infrastructure is referenced only so Program.cs can register it. Controllers use Application only. -->
   <ItemGroup>
     <ProjectReference Include="..\ErpSystem.Application\ErpSystem.Application.csproj" />
@@ -15,11 +26,8 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <!-- EF Core asks the startup project for this package when it creates a migration. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Controllers\" />
-    <Folder Include="Middleware\" />
+    <!-- The Swagger page only. The list of endpoints itself comes from Microsoft.AspNetCore.OpenApi. -->
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
   </ItemGroup>
 
 </Project>

@@ -12,4 +12,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- The list goes inside the dll, so it is always published with the API. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Security\CommonPasswords.txt" />
+  </ItemGroup>
+
 </Project>

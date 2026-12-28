@@ -1,5 +1,6 @@
 using ErpSystem.Application;
 using ErpSystem.Infrastructure;
+using ErpSystem.Infrastructure.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,14 +13,26 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// Before the first request: make sure that one SystemAdmin exists (LG-01).
+// A scope is needed because the DbContext lives for one request, and there is no request yet.
+using (var scope = app.Services.CreateScope())
+{
+    // ask the seeder to create a system admin if there is none
+    var seeder = scope.ServiceProvider.GetRequiredService<FirstSystemAdminSeeder>();
+    await seeder.SeedAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();   // /openapi/v1.json
+    app.MapOpenApi();   // /openapi/v1.json: the list of endpoints, as JSON
+
+    // /swagger: a page that draws that list, to try the endpoints by hand. Not on the server.
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "ErpSystem API v1"));
 }
 
 app.UseHttpsRedirection();
 
-app.MapControllers();
+app.MapControllers();  // map routes to the controllers , so the API can answer requests
 app.MapHealthChecks("/health");   // answers "Healthy" when the API is running
 
 app.Run();
