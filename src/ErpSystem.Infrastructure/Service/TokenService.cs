@@ -84,6 +84,11 @@ public class TokenService : ITokenService
 
         return new RefreshTokenResult(token, Hash(token), expiresAt);
     }
+
+    public string HashRefreshToken(string token)
+    {
+        return Hash(token);
+    }
     #endregion
 
     #region Private Methods

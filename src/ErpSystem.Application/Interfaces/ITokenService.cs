@@ -12,4 +12,7 @@ public interface ITokenService
 
     // sessionStartedAt = the time of the password sign-in. The new token never lives past the end of that session.
     RefreshTokenResult CreateRefreshToken(DateTime sessionStartedAt);
+
+    // The database has only the hash, so a token from the cookie is hashed first and then searched for.
+    string HashRefreshToken(string token);
 }

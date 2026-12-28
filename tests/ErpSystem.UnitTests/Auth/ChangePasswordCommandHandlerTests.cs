@@ -86,8 +86,7 @@ public class ChangePasswordCommandHandlerTests
 
         await Assert.ThrowsAsync<AuthenticationFailedException>(() => _handler.Handle(_command, CancellationToken.None));
 
-        _unitOfWork.Verify(x => x.Users.ChangeSecurityStampAsync(_nada.Id), Times.Once);
-        VerifyOldSessionsEnded(Times.Once());
+        _sessionService.Verify(x => x.EndAllAsync(_nada.Id), Times.Once);
     }
 
     [Fact]

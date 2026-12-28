@@ -3,6 +3,8 @@ using ErpSystem.API.Helper;
 using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Auth.Commands.ChangePassword;
 using ErpSystem.Application.Features.Auth.Commands.Login;
+using ErpSystem.Application.Features.Auth.Commands.Logout;
+using ErpSystem.Application.Features.Auth.Commands.Refresh;
 using ErpSystem.Application.Features.Auth.DTOs;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +47,33 @@ public class AuthController : ControllerBase
     }
     #endregion
 
+    #region Refresh and sign out
+    // Both read the cookie only. No access token is needed: it has usually ended when they are called.
+    [HttpPost(BaseRouter.AuthRouter.Refresh)]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ApiResponse<LoginResponse>>> Refresh(CancellationToken cancellationToken)
+    {
+        // When it refuses, the cookie is not deleted: another tab may have just put a new one there.
+        var result = await _sender.Send(new RefreshCommand(Request.Cookies[RefreshTokenCookie]), cancellationToken);
+
+        WriteRefreshTokenCookie(result.RefreshToken);
+        return Ok(new ApiResponse<LoginResponse> { Data = result.Response, Success = true, Message = "Session continued." });
+    }
+
+    [HttpPost(BaseRouter.AuthRouter.Logout)]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        await _sender.Send(new LogoutCommand(Request.Cookies[RefreshTokenCookie]), cancellationToken);
+
+        Response.Cookies.Delete(RefreshTokenCookie, CookieSettings());
+        return NoContent();
+    }
+    #endregion
+
     #region Change password
     [HttpPost(BaseRouter.AuthRouter.ChangePassword)]
     [AllowBeforePasswordChange]
@@ -65,14 +94,21 @@ public class AuthController : ControllerBase
     #region Private Methods
     private void WriteRefreshTokenCookie(RefreshTokenResult refreshToken)
     {
-        Response.Cookies.Append(RefreshTokenCookie, refreshToken.Token, new CookieOptions
+        var options = CookieSettings();
+        options.Expires = refreshToken.ExpiresAt;
+        Response.Cookies.Append(RefreshTokenCookie, refreshToken.Token, options);
+    }
+
+    // The same for writing and for deleting. If the path is different, the browser keeps the old cookie.
+    private static CookieOptions CookieSettings()
+    {
+        return new CookieOptions
         {
             HttpOnly = true,                              // JavaScript can't read it
             Secure = true,                                // sent over HTTPS only
             SameSite = SameSiteMode.Strict,               // not sent when another site calls our API
-            Path = "/" + BaseRouter.AuthRouter.Base,      // sent to the sign-in endpoints only, not with every request
-            Expires = refreshToken.ExpiresAt
-        });
+            Path = "/" + BaseRouter.AuthRouter.Base       // sent to the sign-in endpoints only, not with every request
+        };
     }
     #endregion
 }
