@@ -35,6 +35,10 @@ public static class ModuleApiDependencies
         services.AddScoped<ICurrentUser, CurrentUser>();
         #endregion
 
+        #region Work in the background
+        services.AddHostedService<RefreshTokenCleanupService>();
+        #endregion
+
         #region Rate limiting
         // Stops somebody from trying one password on all the employees. The lock of 5 wrong tries can't see that, because it counts per login.
         services.AddRateLimiter(options =>

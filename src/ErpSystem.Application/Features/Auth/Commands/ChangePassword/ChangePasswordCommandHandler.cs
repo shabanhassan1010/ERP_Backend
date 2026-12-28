@@ -73,13 +73,8 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
         if (!isLocked)
             throw new BusinessException("The current password is not right.");
 
-        // Probably not the owner. Sign this login out everywhere. CancellationToken.None: closing the page must not stop it.
-        await _unitOfWork.ExecuteInTransactionAsync(async () =>
-        {
-            await _unitOfWork.Users.ChangeSecurityStampAsync(user.Id);
-            await _unitOfWork.RefreshTokens.RevokeAllAsync(user.Id);
-        }, CancellationToken.None);
-
+        // Probably not the owner. Sign this login out everywhere.
+        await _sessionService.EndAllAsync(user.Id);
         throw new AuthenticationFailedException("Too many wrong tries. You are signed out. Wait 5 minutes, then sign in again.");
     }
     #endregion
