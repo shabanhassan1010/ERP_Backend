@@ -5,17 +5,6 @@
     <UserSecretsId>erpsystem-api</UserSecretsId>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Remove="Controllers\**" />
-    <Compile Remove="Middleware\**" />
-    <Content Remove="Controllers\**" />
-    <Content Remove="Middleware\**" />
-    <EmbeddedResource Remove="Controllers\**" />
-    <EmbeddedResource Remove="Middleware\**" />
-    <None Remove="Controllers\**" />
-    <None Remove="Middleware\**" />
-  </ItemGroup>
-
   <!-- Infrastructure is referenced only so Program.cs can register it. Controllers use Application only. -->
   <ItemGroup>
     <ProjectReference Include="..\ErpSystem.Application\ErpSystem.Application.csproj" />

@@ -10,6 +10,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <!-- Add-Migration and Update-Database in the Package Manager Console. Used while developing only. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" PrivateAssets="all" />
+    <!-- Makes the access token (JWT). -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
   </ItemGroup>
 
   <!-- The list goes inside the dll, so it is always published with the API. -->
