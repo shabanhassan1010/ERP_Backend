@@ -71,6 +71,13 @@ public static class TokenAuthentication
             return;
         }
 
+        // The stamp stops the old tokens. This stops a token that was made at the very moment when the login was disabled.
+        if (login.IsDisabled)
+        {
+            context.Fail("The login is disabled.");
+            return;
+        }
+
         if (login.MustChangePassword)
             ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(MustChangePasswordClaim, "true"));
     }

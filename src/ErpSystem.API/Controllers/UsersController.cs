@@ -4,6 +4,7 @@ using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Users.ChangeRoles;
 using ErpSystem.Application.Features.Users.CreateHrAdmin;
 using ErpSystem.Application.Features.Users.CreateUser;
+using ErpSystem.Application.Features.Users.DisableUser;
 using ErpSystem.Application.Features.Users.DTOs;
 using ErpSystem.Application.Features.Users.LinkEmployee;
 using ErpSystem.Application.Features.Users.Queries;
@@ -94,6 +95,27 @@ public class UsersController : ControllerBase
         command.UserId = id;
         var user = await _sender.Send(command, cancellationToken);
         return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Password reset. The person must change it at the next sign-in." });
+    }
+
+    // The person is signed out at once and can't sign in, until an admin enables the login.
+    [HttpPost(BaseRouter.UserRouter.Disable)]
+    [ProducesResponseType(typeof(ApiResponse<UserResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<UserResponse>>> Disable(Guid id, CancellationToken cancellationToken)
+    {
+        var user = await _sender.Send(new DisableUserCommand(id), cancellationToken);
+        return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Login disabled." });
+    }
+
+    [HttpPost(BaseRouter.UserRouter.Enable)]
+    [ProducesResponseType(typeof(ApiResponse<UserResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<UserResponse>>> Enable(Guid id, CancellationToken cancellationToken)
+    {
+        var user = await _sender.Send(new EnableUserCommand(id), cancellationToken);
+        return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Login enabled." });
     }
 
     // A login for HR without an employee record.

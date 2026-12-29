@@ -59,29 +59,6 @@ public class ChangeRolesTests : ApiTestBase
         return await context.UserRoles.Where(link => link.UserId == user.Id)
             .Join(context.Roles, link => link.RoleId, role => role.Id, (_, role) => role.Name!).OrderBy(name => name).ToListAsync();
     }
-
-    // Runs the test as if these were the only admins. The others are disabled, and opened again at the end.
-    private async Task WithOnlyTheseAdminsAsync(ApplicationUser[] admins, Func<Task> test)
-    {
-        var keep = admins.Select(a => a.Id).ToList();
-        var disabledFrom = DateTimeOffset.UtcNow.AddYears(1);
-        await using var context = Api.CreateContext();
-        var others = await context.Users
-            .Where(u => !keep.Contains(u.Id) && (u.LockoutEnd == null || u.LockoutEnd <= disabledFrom)   // an admin who is locked for 5 minutes still counts
-                && context.UserRoles.Any(link => link.UserId == u.Id && context.Roles.Any(r => r.Id == link.RoleId && r.Name == "SystemAdmin")))
-            .Select(u => u.Id).ToListAsync();
-
-        Task SetAsync(DateTimeOffset? end) => context.Users.Where(u => others.Contains(u.Id)).ExecuteUpdateAsync(update => update.SetProperty(u => u.LockoutEnd, end));
-        await SetAsync(DateTimeOffset.MaxValue);
-        try
-        {
-            await test();
-        }
-        finally
-        {
-            await SetAsync(null);
-        }
-    }
     #endregion
 
     #region Give and take

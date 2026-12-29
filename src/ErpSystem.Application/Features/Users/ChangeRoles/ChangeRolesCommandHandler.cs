@@ -13,14 +13,16 @@ public class ChangeRolesCommandHandler : IRequestHandler<ChangeRolesCommand, Use
 {
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
+    private readonly LastAdminRule _lastAdminRule;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<ChangeRolesCommandHandler> _logger;
     #endregion
 
     #region Constructor
-    public ChangeRolesCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogger<ChangeRolesCommandHandler> logger)
+    public ChangeRolesCommandHandler(IUnitOfWork unitOfWork, LastAdminRule lastAdminRule, ICurrentUser currentUser, ILogger<ChangeRolesCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
+        _lastAdminRule = lastAdminRule;
         _currentUser = currentUser;
         _logger = logger;
     }
@@ -33,8 +35,8 @@ public class ChangeRolesCommandHandler : IRequestHandler<ChangeRolesCommand, Use
         // Everything is inside the transaction: if one step fails, the person keeps the old roles.
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            // 1. One role change at a time. So two admins can't remove each other at the same moment and leave the system without an admin.
-            await _unitOfWork.Users.WaitForOtherRoleChangesAsync(cancellationToken);
+            // 1. One change at a time. So two admins can't remove each other at the same moment and leave the system without an admin.
+            await _unitOfWork.Users.WaitForOtherAdminChangesAsync(cancellationToken);
 
             var user = await _unitOfWork.Users.GetAsync(request.UserId, cancellationToken)
                 ?? throw new NotFoundException("This login does not exist.");
@@ -43,7 +45,8 @@ public class ChangeRolesCommandHandler : IRequestHandler<ChangeRolesCommand, Use
 
             // 2. The rules.
             CheckEmployeeRole(user, newRoles);
-            await CheckAnAdminRemainsAsync(user, newRoles, cancellationToken);
+            if (user.Roles.Contains(nameof(AppRole.SystemAdmin)) && !newRoles.Contains(AppRole.SystemAdmin))
+                await _lastAdminRule.CheckAnotherRemainsAsync(user.Id, cancellationToken);
 
             // 3. The new roles, and a new stamp. The open access token still has the old roles, so it must stop now, not after 15 minutes.
             // The refresh tokens stay: the screen gets a new token by itself, and the person does not sign in again.
@@ -67,18 +70,6 @@ public class ChangeRolesCommandHandler : IRequestHandler<ChangeRolesCommand, Use
             throw new BusinessException("This person is an employee, so the role Employee must stay.");
         if (user.EmployeeId is null && hasRole)
             throw new BusinessException("This login has no employee. Link it to an employee first, and the role Employee comes by itself.");
-    }
-
-    private async Task CheckAnAdminRemainsAsync(UserResponse user, List<AppRole> newRoles, CancellationToken cancellationToken)
-    {
-        var losesAdmin = user.Roles.Contains(nameof(AppRole.SystemAdmin)) && !newRoles.Contains(AppRole.SystemAdmin);
-        if (!losesAdmin)
-            return;
-
-        // Without the disabled logins: an admin who can't sign in can't help anybody.
-        var admins = await _unitOfWork.Users.GetIdsInRoleAsync(AppRole.SystemAdmin, cancellationToken);
-        if (admins.All(id => id == user.Id))
-            throw new BusinessException("This is the last system admin. Give the role to somebody else first.");
     }
     #endregion
 }
