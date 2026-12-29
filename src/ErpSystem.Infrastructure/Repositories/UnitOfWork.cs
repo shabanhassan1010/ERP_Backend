@@ -17,9 +17,12 @@ public class UnitOfWork : IUnitOfWork
     public IRefreshTokenRepository RefreshTokens { get; }
     public ICompanyRepository Companies { get; }
     public IBranchRepository Branches { get; }
+    public IDepartmentRepository Departments { get; }
+    public IJobTitleRepository JobTitles { get; }
 
     public UnitOfWork(ErpSystemDbContext context, ICurrentUser currentUser, TimeProvider timeProvider,
-                      IUserRepository users, IRefreshTokenRepository refreshTokens, ICompanyRepository companies, IBranchRepository branches)
+                      IUserRepository users, IRefreshTokenRepository refreshTokens, ICompanyRepository companies, IBranchRepository branches,
+                      IDepartmentRepository departments, IJobTitleRepository jobTitles)
     {
         _context = context;
         _currentUser = currentUser;
@@ -28,6 +31,8 @@ public class UnitOfWork : IUnitOfWork
         RefreshTokens = refreshTokens;
         Companies = companies;
         Branches = branches;
+        Departments = departments;
+        JobTitles = jobTitles;
     }
 
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken)
