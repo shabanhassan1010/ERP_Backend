@@ -10,7 +10,7 @@ namespace ErpSystem.Application.Interfaces.IRepository;
 public interface IEmployeeRepository
 {
     // To show
-    Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, CancellationToken cancellationToken);
+    Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, bool? hasLogin, CancellationToken cancellationToken);
     Task<EmployeeResponse?> GetAsync(int id, CancellationToken cancellationToken);
 
     // Who can be a manager
@@ -23,6 +23,9 @@ public interface IEmployeeRepository
 
     // The people of the department who report to somebody higher, only because this position was empty.
     Task<List<Employee>> FindWaitingForAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);
+
+    // Writes the login in the employee, only if the employee is active and has no login. false = nothing was written.
+    Task<bool> TryLinkLoginAsync(int employeeId, Guid userId, CancellationToken cancellationToken);
 
     // To check
     Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);

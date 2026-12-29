@@ -1,6 +1,8 @@
 #region
+using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Application.Features.Me.DTOs;
+using ErpSystem.Application.Features.Users.DTOs;
 using ErpSystem.Application.Interfaces.IRepository;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Exceptions;
@@ -121,6 +123,60 @@ public class UserRepository : IUserRepository
     }
     #endregion
 
+    #region The page Users and logins
+    public async Task<PagedResult<UserResponse>> GetPageAsync(PagedQuery query, CancellationToken cancellationToken)
+    {
+        var users = _context.Users.AsQueryable();
+
+        var disabledFrom = DisabledFrom();
+        if (query.IsActive == true)
+            users = users.Where(u => u.LockoutEnd == null || u.LockoutEnd <= disabledFrom);
+        if (query.IsActive == false)
+            users = users.Where(u => u.LockoutEnd > disabledFrom);
+
+        var search = query.Search?.Trim();
+        if (!string.IsNullOrEmpty(search))
+            users = users.Where(u => u.UserName!.Contains(search) || u.Email!.Contains(search)
+                || u.Employee!.NameEn.Contains(search) || u.Employee.NameAr!.Contains(search) || u.Employee.EmployeeCode.Contains(search));
+
+        return await ToResponse(users.OrderBy(u => u.UserName).ThenBy(u => u.Id)).ToPageAsync(query, cancellationToken);
+    }
+
+    public async Task<UserResponse?> GetAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await ToResponse(_context.Users.Where(u => u.Id == userId)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    // Identity has one column for both: LockoutEnd. 5 wrong passwords set it 5 minutes ahead, an admin who disables a login sets it to the far future.
+    private DateTimeOffset DisabledFrom() => _timeProvider.GetUtcNow().AddYears(1);
+
+    // The password hash and the stamps are not here, so they can never leave the server.
+    private IQueryable<UserResponse> ToResponse(IQueryable<ApplicationUser> users)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var disabledFrom = DisabledFrom();
+
+        return users.Select(u => new UserResponse
+        {
+            Id = u.Id,
+            UserName = u.UserName!,
+            Email = u.Email,
+            Roles = _context.UserRoles
+                .Where(link => link.UserId == u.Id)
+                .Join(_context.Roles, link => link.RoleId, role => role.Id, (link, role) => role.Name!)
+                .OrderBy(name => name)
+                .ToList(),
+            Status = u.LockoutEnd > disabledFrom ? LoginStatus.Disabled
+                   : u.LockoutEnd > now ? LoginStatus.Locked
+                   : LoginStatus.Active,
+            MustChangePassword = u.MustChangePassword,
+            EmployeeId = u.Employee == null ? null : u.Employee.EmployeeId,
+            EmployeeCode = u.Employee == null ? null : u.Employee.EmployeeCode,
+            EmployeeName = u.Employee == null ? null : u.Employee.NameEn
+        });
+    }
+    #endregion
+
     #region Create
     public async Task<IReadOnlyList<string>> CreateAsync(ApplicationUser user, string password, AppRole role)
     {
@@ -138,11 +194,18 @@ public class UserRepository : IUserRepository
             throw new ConflictException("Somebody already has this user name or this email.");
         }
 
-        var roleResult = await _userManager.AddToRoleAsync(user, role.ToString());
-        if (!roleResult.Succeeded)
-            throw new InvalidOperationException("The role was not added: " + string.Join(" ", roleResult.Errors.Select(e => e.Description)));
-
+        await AddRoleAsync(user, role);
         return [];
+    }
+
+    public async Task AddRoleAsync(ApplicationUser user, AppRole role)
+    {
+        if (await _userManager.IsInRoleAsync(user, role.ToString()))
+            return;
+
+        var result = await _userManager.AddToRoleAsync(user, role.ToString());
+        if (!result.Succeeded)
+            throw new InvalidOperationException("The role was not added: " + string.Join(" ", result.Errors.Select(e => e.Description)));
     }
     #endregion
 
