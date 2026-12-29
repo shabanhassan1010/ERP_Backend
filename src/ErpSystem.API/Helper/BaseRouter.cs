@@ -41,4 +41,20 @@ public static class BaseRouter
         public const string Activate = Id + "/activate";
         public const string Deactivate = Id + "/deactivate";
     }
+
+    public static class DepartmentRouter
+    {
+        public const string Base = Rule + "/departments";
+        public const string Id = Base + "/{id:int}";
+        public const string Activate = Id + "/activate";
+        public const string Deactivate = Id + "/deactivate";
+    }
+
+    public static class JobTitleRouter
+    {
+        public const string Base = Rule + "/job-titles";
+        public const string Id = Base + "/{id:int}";
+        public const string Activate = Id + "/activate";
+        public const string Deactivate = Id + "/deactivate";
+    }
 }

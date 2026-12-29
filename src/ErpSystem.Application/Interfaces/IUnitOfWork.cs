@@ -9,6 +9,8 @@ public interface IUnitOfWork
     IRefreshTokenRepository RefreshTokens { get; }
     ICompanyRepository Companies { get; }
     IBranchRepository Branches { get; }
+    IDepartmentRepository Departments { get; }
+    IJobTitleRepository JobTitles { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 
