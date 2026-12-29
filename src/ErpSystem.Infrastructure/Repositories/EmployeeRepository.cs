@@ -1,0 +1,130 @@
+#region
+using System.Linq.Expressions;
+using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Features.Employees.DTOs;
+using ErpSystem.Application.Interfaces.IRepository;
+using ErpSystem.Domain.Enums;
+using ErpSystem.Domain.Models.Organisation;
+using ErpSystem.Infrastructure.DBContext;
+using Microsoft.EntityFrameworkCore;
+#endregion
+
+namespace ErpSystem.Infrastructure.Repositories;
+
+public class EmployeeRepository : IEmployeeRepository
+{
+    private readonly ErpSystemDbContext _context;
+
+    public EmployeeRepository(ErpSystemDbContext context)
+    {
+        _context = context;
+    }
+
+    #region To show
+    // Expression = EF Core turns it into SQL, so only these columns are read.
+    private static readonly Expression<Func<Employee, EmployeeResponse>> ToResponse = e => new EmployeeResponse
+    {
+        EmployeeId = e.EmployeeId,
+        EmployeeCode = e.EmployeeCode,
+        NameEn = e.NameEn,
+        NameAr = e.NameAr,
+        Email = e.Email,
+        HireDate = e.HireDate,
+        CompanyId = e.CompanyId,
+        CompanyName = e.Company.NameEn,
+        DepartmentId = e.DepartmentId,
+        DepartmentName = e.Department.NameEn,
+        JobTitleId = e.JobTitleId,
+        JobTitleName = e.JobTitle.NameEn,
+        PositionLevel = e.PositionLevel,
+        ManagerEmployeeId = e.ManagerEmployeeId,
+        ManagerName = e.Manager == null ? null : e.Manager.NameEn,
+        HasLogin = e.UserId != null,
+        IsActive = e.IsActive
+    };
+
+    public async Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, CancellationToken cancellationToken)
+    {
+        var employees = _context.Employees.AsQueryable();
+
+        if (companyId is not null)
+            employees = employees.Where(e => e.CompanyId == companyId);
+
+        if (departmentId is not null)
+            employees = employees.Where(e => e.DepartmentId == departmentId);
+
+        if (query.IsActive is not null)
+            employees = employees.Where(e => e.IsActive == query.IsActive);
+
+        var search = query.Search?.Trim();
+        if (!string.IsNullOrEmpty(search))
+            employees = employees.Where(e => e.EmployeeCode.Contains(search) || e.NameEn.Contains(search) || e.NameAr!.Contains(search));
+
+        return await employees
+            .OrderBy(e => e.NameEn).ThenBy(e => e.EmployeeId)
+            .Select(ToResponse)
+            .ToPageAsync(query, cancellationToken);
+    }
+
+    public async Task<EmployeeResponse?> GetAsync(int id, CancellationToken cancellationToken)
+    {
+        return await _context.Employees.Where(e => e.EmployeeId == id).Select(ToResponse).FirstOrDefaultAsync(cancellationToken);
+    }
+    #endregion
+
+    #region Who can be a manager
+    private static readonly Expression<Func<Employee, PossibleManagerResponse>> ToPossibleManager = e => new PossibleManagerResponse
+    {
+        EmployeeId = e.EmployeeId,
+        EmployeeCode = e.EmployeeCode,
+        NameEn = e.NameEn,
+        PositionLevel = e.PositionLevel
+    };
+
+    public async Task<List<PossibleManagerResponse>> GetActiveInDepartmentAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken)
+    {
+        return await _context.Employees
+            .Where(e => e.DepartmentId == departmentId && e.PositionLevel == level && e.IsActive)
+            .OrderBy(e => e.NameEn).ThenBy(e => e.EmployeeId)
+            .Select(ToPossibleManager)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<PossibleManagerResponse?> GetActiveOwnerAsync(int companyId, CancellationToken cancellationToken)
+    {
+        return await _context.Employees
+            .Where(e => e.CompanyId == companyId && e.PositionLevel == PositionLevel.Owner && e.IsActive)
+            .Select(ToPossibleManager)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+    #endregion
+
+    #region To change
+    // Not AsNoTracking: EF Core must see what we change, to save it.
+    public async Task<Employee?> FindAsync(int id, CancellationToken cancellationToken)
+    {
+        return await _context.Employees.FirstOrDefaultAsync(e => e.EmployeeId == id, cancellationToken);
+    }
+
+    public void Add(Employee employee)
+    {
+        _context.Employees.Add(employee);
+    }
+
+    public async Task<List<Employee>> FindWaitingForAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken)
+    {
+        // A smaller number is a higher position. For a new supervisor (3): the employees (4) who report to a manager (2) or the owner (1).
+        return await _context.Employees
+            .Where(e => e.DepartmentId == departmentId && e.IsActive && e.PositionLevel > level && e.ManagerLevel < level)
+            .OrderBy(e => e.NameEn)
+            .ToListAsync(cancellationToken);
+    }
+    #endregion
+
+    #region To check
+    public async Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken)
+    {
+        return await _context.Employees.AnyAsync(e => e.EmployeeCode == code, cancellationToken);
+    }
+    #endregion
+}

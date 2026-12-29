@@ -649,6 +649,9 @@ namespace ErpSystem.Infrastructure.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<int>("LastEmployeeNumber")
+                        .HasColumnType("int");
+
                     b.Property<string>("NameAr")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
@@ -795,9 +798,9 @@ namespace ErpSystem.Infrastructure.Migrations
 
                     b.Property<string>("EmployeeCode")
                         .IsRequired()
-                        .HasMaxLength(20)
+                        .HasMaxLength(50)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("varchar(50)");
 
                     b.Property<DateOnly?>("HireDate")
                         .HasColumnType("date");

@@ -14,6 +14,9 @@ public class Department : AuditableEntity
     public string? NameAr { get; set; }
     public bool IsActive { get; set; } = true;
 
+    // The last number given to an employee code of this department. It only goes up, so a code is never given twice.
+    public int LastEmployeeNumber { get; set; }
+
     public Company Company { get; set; } = null!;
     public Branch? Branch { get; set; }
     public DepartmentType? DepartmentType { get; set; }

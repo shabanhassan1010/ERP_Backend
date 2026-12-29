@@ -49,6 +49,11 @@ public class ExceptionHandlingMiddleware
         {
             await WriteAsync(context, StatusCodes.Status422UnprocessableEntity, exception.Message);
         }
+        catch (BadHttpRequestException exception)
+        {
+            // The server could not read the request, for example because it is too large (413). It is not a fault in our code.
+            await WriteAsync(context, exception.StatusCode, "The request could not be read. It may be too large.");
+        }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
             // The person closed the page. Nobody is waiting for an answer, and it is not an error.

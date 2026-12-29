@@ -27,6 +27,7 @@ using (var scope = app.Services.CreateScope())
 
 // First, so it catches the errors of everything after it.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseStatusCodePages(EmptyErrorResponse.WriteAsync);   // an error with an empty body gets a message too
 
 if (app.Environment.IsDevelopment())
 {

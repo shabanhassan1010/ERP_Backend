@@ -37,7 +37,7 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         #endregion
 
         #region Columns
-        entity.Property(e => e.EmployeeCode).HasMaxLength(20).IsUnicode(false);
+        entity.Property(e => e.EmployeeCode).HasMaxLength(50).IsUnicode(false);   // company code (20) + department code (20) + number
         entity.Property(e => e.NameEn).HasMaxLength(150);
         entity.Property(e => e.NameAr).HasMaxLength(150);
         entity.Property(e => e.Email).HasMaxLength(256).IsUnicode(false);

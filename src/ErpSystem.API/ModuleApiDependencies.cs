@@ -23,6 +23,9 @@ public static class ModuleApiDependencies
             })
             .ConfigureApiBehaviorOptions(options =>
             {
+                // ASP.NET has its own shape for errors (ProblemDetails). The screen reads only ours, so EmptyErrorResponse writes them.
+                options.SuppressMapClientErrors = true;
+
                 // Wrong JSON, or a word where a number must be, never reaches the validators. Give it the same shape as our other errors.
                 options.InvalidModelStateResponseFactory = _ =>
                     new BadRequestObjectResult(new ErrorResponse { Message = "The request could not be read. Check the JSON, and the values in the address." });

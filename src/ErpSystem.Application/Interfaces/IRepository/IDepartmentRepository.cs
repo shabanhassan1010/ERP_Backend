@@ -1,6 +1,7 @@
 #region
 using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Departments.DTOs;
+using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Models.Organisation;
 #endregion
 
@@ -19,4 +20,10 @@ public interface IDepartmentRepository
     // To check
     Task<bool> CodeExistsAsync(int companyId, string code, int exceptId, CancellationToken cancellationToken);   // exceptId = the department we are editing
     Task<DepartmentUses> GetActiveUsesAsync(int id, CancellationToken cancellationToken);
+
+    // Does the department have a manager, or a supervisor, in HR_DEPARTMENT_ROLE today?
+    Task<bool> HasCurrentRoleAsync(int id, PositionLevel level, CancellationToken cancellationToken);
+
+    // Call it inside a transaction. Two people who add an employee at the same moment wait for each other here.
+    Task<int> TakeNextEmployeeNumberAsync(int id, CancellationToken cancellationToken);
 }

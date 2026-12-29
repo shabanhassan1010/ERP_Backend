@@ -1,0 +1,29 @@
+#region
+using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Features.Employees.DTOs;
+using ErpSystem.Domain.Enums;
+using ErpSystem.Domain.Models.Organisation;
+#endregion
+
+namespace ErpSystem.Application.Interfaces.IRepository;
+
+public interface IEmployeeRepository
+{
+    // To show
+    Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, CancellationToken cancellationToken);
+    Task<EmployeeResponse?> GetAsync(int id, CancellationToken cancellationToken);
+
+    // Who can be a manager
+    Task<List<PossibleManagerResponse>> GetActiveInDepartmentAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);
+    Task<PossibleManagerResponse?> GetActiveOwnerAsync(int companyId, CancellationToken cancellationToken);
+
+    // To change
+    Task<Employee?> FindAsync(int id, CancellationToken cancellationToken);
+    void Add(Employee employee);
+
+    // The people of the department who report to somebody higher, only because this position was empty.
+    Task<List<Employee>> FindWaitingForAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);
+
+    // To check
+    Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
+}
