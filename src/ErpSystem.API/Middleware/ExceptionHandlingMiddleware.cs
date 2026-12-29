@@ -37,6 +37,14 @@ public class ExceptionHandlingMiddleware
         {
             await WriteAsync(context, StatusCodes.Status401Unauthorized, exception.Message);
         }
+        catch (NotFoundException exception)
+        {
+            await WriteAsync(context, StatusCodes.Status404NotFound, exception.Message);
+        }
+        catch (ConflictException exception)
+        {
+            await WriteAsync(context, StatusCodes.Status409Conflict, exception.Message);
+        }
         catch (BusinessException exception)
         {
             await WriteAsync(context, StatusCodes.Status422UnprocessableEntity, exception.Message);

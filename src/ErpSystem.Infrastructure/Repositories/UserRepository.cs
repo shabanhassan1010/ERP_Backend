@@ -2,6 +2,8 @@
 using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Application.Features.Me.DTOs;
 using ErpSystem.Application.Interfaces.IRepository;
+using ErpSystem.Domain.Enums;
+using ErpSystem.Domain.Exceptions;
 using ErpSystem.Domain.Identity;
 using ErpSystem.Infrastructure.DBContext;
 using Microsoft.AspNetCore.Identity;
@@ -116,6 +118,31 @@ public class UserRepository : IUserRepository
                     .OrderBy(name => name)
                     .ToList()))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+    #endregion
+
+    #region Create
+    public async Task<IReadOnlyList<string>> CreateAsync(ApplicationUser user, string password, AppRole role)
+    {
+        try
+        {
+            var result = await _userManager.CreateAsync(user, password);
+            if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName)))
+                throw new ConflictException("Somebody already has this user name.");
+            if (!result.Succeeded)
+                return result.Errors.Select(e => e.Description).ToList();
+        }
+        catch (DbUpdateException exception) when (exception.IsDuplicate())
+        {
+            // Two admins at the same moment. The unique indexes let only one of them pass.
+            throw new ConflictException("Somebody already has this user name or this email.");
+        }
+
+        var roleResult = await _userManager.AddToRoleAsync(user, role.ToString());
+        if (!roleResult.Succeeded)
+            throw new InvalidOperationException("The role was not added: " + string.Join(" ", roleResult.Errors.Select(e => e.Description)));
+
+        return [];
     }
     #endregion
 

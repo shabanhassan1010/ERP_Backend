@@ -1,5 +1,7 @@
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Application.Interfaces.IRepository;
+using ErpSystem.Domain.Exceptions;
+using ErpSystem.Domain.Models.Common;
 using ErpSystem.Infrastructure.DBContext;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,20 +10,38 @@ namespace ErpSystem.Infrastructure.Repositories;
 public class UnitOfWork : IUnitOfWork
 {
     private readonly ErpSystemDbContext _context;
+    private readonly ICurrentUser _currentUser;
+    private readonly TimeProvider _timeProvider;
 
     public IUserRepository Users { get; }
     public IRefreshTokenRepository RefreshTokens { get; }
+    public ICompanyRepository Companies { get; }
+    public IBranchRepository Branches { get; }
 
-    public UnitOfWork(ErpSystemDbContext context, IUserRepository users, IRefreshTokenRepository refreshTokens)
+    public UnitOfWork(ErpSystemDbContext context, ICurrentUser currentUser, TimeProvider timeProvider,
+                      IUserRepository users, IRefreshTokenRepository refreshTokens, ICompanyRepository companies, IBranchRepository branches)
     {
         _context = context;
+        _currentUser = currentUser;
+        _timeProvider = timeProvider;
         Users = users;
         RefreshTokens = refreshTokens;
+        Companies = companies;
+        Branches = branches;
     }
 
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
-        return await _context.SaveChangesAsync(cancellationToken);
+        FillAuditColumns();
+        try
+        {
+            return await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.IsDuplicate())
+        {
+            // The handlers check first and say which field it is. This is for two people who save the same value at the same moment.
+            throw new ConflictException("Somebody has just saved the same value. Check the list, then try again.");
+        }
     }
 
     public async Task ExecuteInTransactionAsync(Func<Task> work, CancellationToken cancellationToken)
@@ -30,5 +50,22 @@ public class UnitOfWork : IUnitOfWork
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         await work();
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    // Who made the row and who changed it last. In one place, so no handler can forget it. CreatedAt is filled by the database.
+    private void FillAuditColumns()
+    {
+        foreach (var entry in _context.ChangeTracker.Entries<AuditableEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedBy = _currentUser.EmployeeId;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = _timeProvider.GetUtcNow().UtcDateTime;
+                entry.Entity.UpdatedBy = _currentUser.EmployeeId;
+            }
+        }
     }
 }

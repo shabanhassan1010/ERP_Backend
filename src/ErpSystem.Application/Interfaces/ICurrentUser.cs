@@ -4,4 +4,7 @@ namespace ErpSystem.Application.Interfaces;
 public interface ICurrentUser
 {
     Guid UserId { get; }
+
+    // null = nobody is signed in, or a login without an employee, such as the first admin.
+    int? EmployeeId { get; }
 }
