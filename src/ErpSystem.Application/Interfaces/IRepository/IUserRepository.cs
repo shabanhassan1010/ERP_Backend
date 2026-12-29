@@ -35,13 +35,19 @@ public interface IUserRepository
     // Adds a role next to the roles they have. Nothing happens if they have it already.
     Task AddRoleAsync(ApplicationUser user, AppRole role);
 
+    // Call it first inside a transaction that takes a role away. The next one waits here until this transaction ends.
+    Task WaitForOtherRoleChangesAsync(CancellationToken cancellationToken);
+
+    // After it the person has these roles and no others.
+    Task SetRolesAsync(Guid userId, IReadOnlyCollection<AppRole> roles, CancellationToken cancellationToken);
+
     // Checks the password rules, then saves the new hash. The list has the rules that failed; empty = changed.
     Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword);
 
     // Every access token that was made before this moment stops working.
     Task ChangeSecurityStampAsync(Guid userId);
 
-    // Who to tell. Without the disabled logins.
+    // Everybody with this role, without the disabled logins.
     Task<List<Guid>> GetIdsInRoleAsync(AppRole role, CancellationToken cancellationToken);
 
     // The managers and supervisors of a department today, and the person that the new employee reports to. Those without a login are not in the list.

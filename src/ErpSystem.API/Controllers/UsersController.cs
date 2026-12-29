@@ -1,6 +1,7 @@
 #region
 using ErpSystem.API.Helper;
 using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Features.Users.ChangeRoles;
 using ErpSystem.Application.Features.Users.CreateHrAdmin;
 using ErpSystem.Application.Features.Users.CreateUser;
 using ErpSystem.Application.Features.Users.DTOs;
@@ -65,6 +66,19 @@ public class UsersController : ControllerBase
         command.UserId = id;
         var user = await _sender.Send(command, cancellationToken);
         return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Login linked to the employee." });
+    }
+
+    // Give or take SystemAdmin and HrAdmin. The body has all the roles that the person must have after it.
+    [HttpPut(BaseRouter.UserRouter.Roles)]
+    [ProducesResponseType(typeof(ApiResponse<UserResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<UserResponse>>> ChangeRoles(Guid id, [FromBody] ChangeRolesCommand command, CancellationToken cancellationToken)
+    {
+        command.UserId = id;
+        var user = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Roles saved." });
     }
 
     // A login for HR without an employee record.
