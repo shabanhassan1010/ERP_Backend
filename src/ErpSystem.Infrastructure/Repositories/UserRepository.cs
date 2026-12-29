@@ -1,5 +1,6 @@
 #region
 using ErpSystem.Application.Features.Auth.DTOs;
+using ErpSystem.Application.Features.Me.DTOs;
 using ErpSystem.Application.Interfaces.IRepository;
 using ErpSystem.Domain.Identity;
 using ErpSystem.Infrastructure.DBContext;
@@ -98,6 +99,23 @@ public class UserRepository : IUserRepository
             .ExecuteUpdateAsync(update => update
                 .SetProperty(u => u.SecurityStamp, newStamp)
                 .SetProperty(u => u.ConcurrencyStamp, newConcurrencyStamp));
+    }
+    #endregion
+
+    #region My access
+    public async Task<UserAccess?> GetAccessAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.Users
+            .Where(u => u.Id == userId)
+            .Select(u => new UserAccess(
+                u.UserName!,
+                u.Employee == null ? null : u.Employee.NameEn,   // the screens are in English for now
+                _context.UserRoles
+                    .Where(link => link.UserId == u.Id)
+                    .Join(_context.Roles, link => link.RoleId, role => role.Id, (link, role) => role.Name!)
+                    .OrderBy(name => name)
+                    .ToList()))
+            .FirstOrDefaultAsync(cancellationToken);
     }
     #endregion
 
