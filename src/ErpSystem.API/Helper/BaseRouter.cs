@@ -13,4 +13,11 @@ public static class BaseRouter
         public const string Logout = Base + "/logout";
         public const string ChangePassword = Base + "/change-password";
     }
+
+    // "me" = the person who is signed in
+    public static class MeRouter
+    {
+        public const string Base = Rule + "/me";
+        public const string Access = Base + "/access";
+    }
 }

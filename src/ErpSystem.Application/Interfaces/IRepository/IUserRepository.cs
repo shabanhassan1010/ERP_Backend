@@ -1,4 +1,5 @@
 using ErpSystem.Application.Features.Auth.DTOs;
+using ErpSystem.Application.Features.Me.DTOs;
 using ErpSystem.Domain.Identity;
 
 namespace ErpSystem.Application.Interfaces.IRepository;
@@ -13,6 +14,9 @@ public interface IUserRepository
 
     // The user can be null: the check then takes the same time and answers false.
     Task<bool> CheckPasswordAsync(ApplicationUser? user, string password);
+
+    // The names and the roles, for GET /me/access. null = the login does not exist.
+    Task<UserAccess?> GetAccessAsync(Guid userId, CancellationToken cancellationToken);
 
     // True = this was one wrong try too many, and the login is locked now.
     Task<bool> RecordWrongPasswordAsync(Guid userId);
