@@ -7,6 +7,7 @@ using ErpSystem.Application.Features.Users.CreateUser;
 using ErpSystem.Application.Features.Users.DTOs;
 using ErpSystem.Application.Features.Users.LinkEmployee;
 using ErpSystem.Application.Features.Users.Queries;
+using ErpSystem.Application.Features.Users.ResetPassword;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -79,6 +80,20 @@ public class UsersController : ControllerBase
         command.UserId = id;
         var user = await _sender.Send(command, cancellationToken);
         return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Roles saved." });
+    }
+
+    // For a person who forgot the password. All their open sessions end.
+    [HttpPost(BaseRouter.UserRouter.ResetPassword)]
+    [ProducesResponseType(typeof(ApiResponse<UserResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<UserResponse>>> ResetPassword(Guid id, [FromBody] ResetPasswordCommand command, CancellationToken cancellationToken)
+    {
+        command.UserId = id;
+        var user = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<UserResponse> { Data = user, Success = true, Message = "Password reset. The person must change it at the next sign-in." });
     }
 
     // A login for HR without an employee record.

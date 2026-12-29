@@ -31,6 +31,7 @@ public static class BaseRouter
         public const string Id = Base + "/{id:guid}";
         public const string Employee = Id + "/employee";
         public const string Roles = Id + "/roles";
+        public const string ResetPassword = Id + "/reset-password";
         public const string HrAdmin = Base + "/hr-admin";
     }
 
