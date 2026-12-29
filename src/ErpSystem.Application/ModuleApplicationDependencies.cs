@@ -30,6 +30,7 @@ public static class ModuleApplicationDependencies
         services.AddScoped<ReportingLine>();
         services.AddScoped<LoginCreator>();
         services.AddScoped<EmployeeLink>();
+        services.AddScoped<LastAdminRule>();
         services.AddScoped<Notifier>();
 
         return services;

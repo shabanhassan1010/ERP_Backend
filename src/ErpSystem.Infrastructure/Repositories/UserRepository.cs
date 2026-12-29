@@ -87,9 +87,10 @@ public class UserRepository : IUserRepository
     #region Every request
     public async Task<LoginState?> GetLoginStateAsync(Guid userId, CancellationToken cancellationToken)
     {
+        var disabledFrom = DisabledFrom();
         return await _context.Users
             .Where(u => u.Id == userId)
-            .Select(u => new LoginState(u.SecurityStamp, u.MustChangePassword))
+            .Select(u => new LoginState(u.SecurityStamp, u.MustChangePassword, u.LockoutEnd != null && u.LockoutEnd > disabledFrom))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -210,10 +211,10 @@ public class UserRepository : IUserRepository
     #endregion
 
     #region Roles
-    public async Task WaitForOtherRoleChangesAsync(CancellationToken cancellationToken)
+    public async Task WaitForOtherAdminChangesAsync(CancellationToken cancellationToken)
     {
         // A lock with a name, not on a row, so sign-in and the other pages never wait for it. SQL Server opens it when the transaction ends.
-        await _context.Database.ExecuteSqlAsync($"EXEC sp_getapplock @Resource = 'ChangeRoles', @LockMode = 'Exclusive', @LockOwner = 'Transaction'", cancellationToken);
+        await _context.Database.ExecuteSqlAsync($"EXEC sp_getapplock @Resource = 'AdminChanges', @LockMode = 'Exclusive', @LockOwner = 'Transaction'", cancellationToken);
     }
 
     public async Task SetRolesAsync(Guid userId, IReadOnlyCollection<AppRole> roles, CancellationToken cancellationToken)
@@ -227,6 +228,25 @@ public class UserRepository : IUserRepository
             .Where(id => oldLinks.All(link => link.RoleId != id))
             .Select(id => new IdentityUserRole<Guid> { UserId = userId, RoleId = id }));
         await _context.SaveChangesAsync(cancellationToken);
+    }
+    #endregion
+
+    #region Disable and enable
+    public async Task DisableAsync(Guid userId)
+    {
+        DateTimeOffset? never = DateTimeOffset.MaxValue;
+        await _context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(update => update.SetProperty(u => u.LockoutEnd, never));
+    }
+
+    public async Task EnableAsync(Guid userId)
+    {
+        await _context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(u => u.LockoutEnd, (DateTimeOffset?)null)
+                .SetProperty(u => u.AccessFailedCount, 0));
     }
     #endregion
 

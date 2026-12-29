@@ -16,7 +16,7 @@ public interface IUserRepository
     Task<ApplicationUser?> FindByUserNameOrEmailAsync(string userNameOrEmail);
     Task<ApplicationUser?> FindByIdAsync(Guid userId);
 
-    // Read at every request, so it brings two columns only. null = the login does not exist.
+    // Read at every request, so it brings three columns only. null = the login does not exist.
     Task<LoginState?> GetLoginStateAsync(Guid userId, CancellationToken cancellationToken);
 
     // The user can be null: the check then takes the same time and answers false.
@@ -35,11 +35,17 @@ public interface IUserRepository
     // Adds a role next to the roles they have. Nothing happens if they have it already.
     Task AddRoleAsync(ApplicationUser user, AppRole role);
 
-    // Call it first inside a transaction that takes a role away. The next one waits here until this transaction ends.
-    Task WaitForOtherRoleChangesAsync(CancellationToken cancellationToken);
+    // Call it first inside a transaction that can remove an admin. The next one waits here until this transaction ends.
+    Task WaitForOtherAdminChangesAsync(CancellationToken cancellationToken);
 
     // After it the person has these roles and no others.
     Task SetRolesAsync(Guid userId, IReadOnlyCollection<AppRole> roles, CancellationToken cancellationToken);
+
+    // Closes a login until an admin opens it. This does not end the open sessions.
+    Task DisableAsync(Guid userId);
+
+    // Opens it again, and also a login that was locked by 5 wrong passwords.
+    Task EnableAsync(Guid userId);
 
     // Checks the password rules, then saves the new hash. The list has the rules that failed; empty = changed.
     Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword);
