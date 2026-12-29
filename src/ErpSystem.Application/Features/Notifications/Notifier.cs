@@ -1,0 +1,74 @@
+#region
+using System.Text.Json;
+using ErpSystem.Application.Features.Me;
+using ErpSystem.Application.Interfaces;
+using ErpSystem.Domain.Enums;
+using ErpSystem.Domain.Models.Collaboration;
+using ErpSystem.Domain.Models.Organisation;
+#endregion
+
+namespace ErpSystem.Application.Features.Notifications;
+
+// Writes the messages of the bell. Call it inside the transaction of the change: if the change fails, its messages go away with it.
+public class Notifier
+{
+    #region Constructor
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly TimeProvider _timeProvider;
+
+    public Notifier(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider timeProvider)
+    {
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _timeProvider = timeProvider;
+    }
+    #endregion
+
+    // Heba recorded Sara: her department hears that she came, and the admins hear that she needs a login.
+    public async Task EmployeeAddedAsync(Employee employee, string departmentName, string jobTitleName, CancellationToken cancellationToken)
+    {
+        var who = $"{employee.NameEn} ({employee.EmployeeCode}), {jobTitleName}";
+
+        // No page: a manager can't open the page People, so a click would only say "forbidden".
+        var managers = await _unitOfWork.Users.GetDepartmentManagersAsync(employee.DepartmentId, employee.ManagerEmployeeId, cancellationToken);
+        await SendAsync(NotificationTypes.NewEmployee, managers, $"New employee in {departmentName}", who, null, employee.EmployeeId, cancellationToken);
+
+        // The record is the employee, so the screen can open the form "new login" with this person in it.
+        var admins = await _unitOfWork.Users.GetIdsInRoleAsync(AppRole.SystemAdmin, cancellationToken);
+        await SendAsync(NotificationTypes.NeedsLogin, admins, "New employee needs a login", $"{who}, {departmentName}", PageKeys.Users, employee.EmployeeId, cancellationToken);
+    }
+
+    // It waits in the bell until Sara signs in for the first time.
+    public async Task LoginCreatedAsync(Guid userId, string employeeName, CancellationToken cancellationToken)
+    {
+        await SendAsync(NotificationTypes.Welcome, [userId], $"Welcome, {employeeName}", "Your login is ready. Messages for you appear here.", PageKeys.Profile, null, cancellationToken);
+    }
+
+    #region Private Methods
+    private async Task SendAsync(string type, List<Guid> userIds, string title, string body, string? pageKey, long? recordId, CancellationToken cancellationToken)
+    {
+        // Who did it knows it already. Distinct = one message for each person.
+        var people = userIds.Where(id => id != _currentUser.UserId).Distinct().ToList();
+        if (people.Count == 0)
+            return;
+
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        _unitOfWork.Notifications.Add(new OutboxMessage
+        {
+            MessageType = type,
+            PayloadJson = JsonSerializer.Serialize(new { userIds = people, recordId }),
+            ProcessedAt = now,   // nothing is left to send. When email comes, its messages stay null here until a worker sends them
+            Notifications = people.Select(userId => new UserNotification
+            {
+                UserId = userId,
+                Title = title,
+                Body = body,
+                PageKey = pageKey,
+                RecordId = recordId
+            }).ToList()
+        });
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+    #endregion
+}

@@ -104,6 +104,12 @@ public class ErpSystemDbContext : IdentityDbContext<ApplicationUser, IdentityRol
     public DbSet<ServiceAgreementRule> ServiceAgreementRules { get; set; }
     #endregion
 
+    // For every DateTime column of every table. It changes how we read, not the tables, so it needs no migration.
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // First, so that our configurations can change what Identity sets.

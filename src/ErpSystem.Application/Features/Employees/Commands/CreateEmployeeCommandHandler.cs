@@ -2,6 +2,7 @@
 using ErpSystem.Application.Common;
 using ErpSystem.Application.Features.Departments.DTOs;
 using ErpSystem.Application.Features.Employees.DTOs;
+using ErpSystem.Application.Features.Notifications;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Exceptions;
@@ -16,12 +17,14 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
     #region Constructor
     private readonly IUnitOfWork _unitOfWork;
     private readonly ReportingLine _reportingLine;
+    private readonly Notifier _notifier;
     private readonly TimeProvider _timeProvider;
 
-    public CreateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, TimeProvider timeProvider)
+    public CreateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, Notifier notifier, TimeProvider timeProvider)
     {
         _unitOfWork = unitOfWork;
         _reportingLine = reportingLine;
+        _notifier = notifier;
         _timeProvider = timeProvider;
     }
     #endregion
@@ -41,7 +44,7 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
         if (level == PositionLevel.Owner && await _unitOfWork.Employees.GetActiveOwnerAsync(department.CompanyId, cancellationToken) is not null)
             throw new ConflictException("This company already has an owner.");
 
-        // 2. All the changes together or nothing: the number, the employee, the role, and the people who move.
+        // 2. All the changes together or nothing: the number, the employee, the role, the people who move, and the messages.
         var employee = new Employee();
         List<Employee> moved = [];
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
@@ -70,6 +73,9 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            // After the save, because the message needs the id of the employee.
+            await _notifier.EmployeeAddedAsync(employee, department.NameEn, jobTitle.NameEn, cancellationToken);
         }, cancellationToken);
 
         return new CreateEmployeeResponse
