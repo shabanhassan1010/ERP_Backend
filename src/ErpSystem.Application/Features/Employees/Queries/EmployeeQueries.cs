@@ -11,6 +11,7 @@ public class GetEmployeesQuery : PagedQuery, IRequest<PagedResult<EmployeeRespon
 {
     public int? CompanyId { get; set; }
     public int? DepartmentId { get; set; }
+    public bool? HasLogin { get; set; }   // false = still needs a login
 }
 
 public class GetEmployeesQueryValidator : AbstractValidator<GetEmployeesQuery>

@@ -24,7 +24,7 @@ public class EmployeeQueryHandler :
 
     public async Task<PagedResult<EmployeeResponse>> Handle(GetEmployeesQuery request, CancellationToken cancellationToken)
     {
-        return await _unitOfWork.Employees.GetPageAsync(request, request.CompanyId, request.DepartmentId, cancellationToken);
+        return await _unitOfWork.Employees.GetPageAsync(request, request.CompanyId, request.DepartmentId, request.HasLogin, cancellationToken);
     }
 
     public async Task<EmployeeResponse> Handle(GetEmployeeQuery request, CancellationToken cancellationToken)

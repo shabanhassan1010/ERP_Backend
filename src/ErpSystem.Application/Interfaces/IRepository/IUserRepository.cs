@@ -1,5 +1,7 @@
+using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Application.Features.Me.DTOs;
+using ErpSystem.Application.Features.Users.DTOs;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Identity;
 
@@ -7,6 +9,10 @@ namespace ErpSystem.Application.Interfaces.IRepository;
 
 public interface IUserRepository
 {
+    // The page Users and logins
+    Task<PagedResult<UserResponse>> GetPageAsync(PagedQuery query, CancellationToken cancellationToken);
+    Task<UserResponse?> GetAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<ApplicationUser?> FindByUserNameOrEmailAsync(string userNameOrEmail);
     Task<ApplicationUser?> FindByIdAsync(Guid userId);
 
@@ -25,6 +31,9 @@ public interface IUserRepository
 
     // Saves the login, then its role: call it inside a transaction. The list has the password rules that failed; empty = created.
     Task<IReadOnlyList<string>> CreateAsync(ApplicationUser user, string password, AppRole role);
+
+    // Adds a role next to the roles they have. Nothing happens if they have it already.
+    Task AddRoleAsync(ApplicationUser user, AppRole role);
 
     // Checks the password rules, then saves the new hash. The list has the rules that failed; empty = changed.
     Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword);

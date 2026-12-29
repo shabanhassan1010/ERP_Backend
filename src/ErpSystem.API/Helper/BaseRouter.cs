@@ -23,7 +23,10 @@ public static class BaseRouter
 
     public static class UserRouter
     {
-        public const string HrAdmin = Rule + "/users/hr-admin";
+        public const string Base = Rule + "/users";
+        public const string Id = Base + "/{id:guid}";
+        public const string Employee = Id + "/employee";
+        public const string HrAdmin = Base + "/hr-admin";
     }
 
     public static class CompanyRouter

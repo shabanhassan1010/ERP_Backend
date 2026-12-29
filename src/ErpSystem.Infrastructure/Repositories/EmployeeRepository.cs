@@ -2,10 +2,13 @@
 using System.Linq.Expressions;
 using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Employees.DTOs;
+using ErpSystem.Application.Interfaces;
 using ErpSystem.Application.Interfaces.IRepository;
 using ErpSystem.Domain.Enums;
+using ErpSystem.Domain.Exceptions;
 using ErpSystem.Domain.Models.Organisation;
 using ErpSystem.Infrastructure.DBContext;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 #endregion
 
@@ -14,10 +17,14 @@ namespace ErpSystem.Infrastructure.Repositories;
 public class EmployeeRepository : IEmployeeRepository
 {
     private readonly ErpSystemDbContext _context;
+    private readonly ICurrentUser _currentUser;
+    private readonly TimeProvider _timeProvider;
 
-    public EmployeeRepository(ErpSystemDbContext context)
+    public EmployeeRepository(ErpSystemDbContext context, ICurrentUser currentUser, TimeProvider timeProvider)
     {
         _context = context;
+        _currentUser = currentUser;
+        _timeProvider = timeProvider;
     }
 
     #region To show
@@ -43,7 +50,7 @@ public class EmployeeRepository : IEmployeeRepository
         IsActive = e.IsActive
     };
 
-    public async Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, CancellationToken cancellationToken)
+    public async Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, bool? hasLogin, CancellationToken cancellationToken)
     {
         var employees = _context.Employees.AsQueryable();
 
@@ -52,6 +59,9 @@ public class EmployeeRepository : IEmployeeRepository
 
         if (departmentId is not null)
             employees = employees.Where(e => e.DepartmentId == departmentId);
+
+        if (hasLogin is not null)
+            employees = employees.Where(e => (e.UserId != null) == hasLogin);
 
         if (query.IsActive is not null)
             employees = employees.Where(e => e.IsActive == query.IsActive);
@@ -118,6 +128,30 @@ public class EmployeeRepository : IEmployeeRepository
             .Where(e => e.DepartmentId == departmentId && e.IsActive && e.PositionLevel > level && e.ManagerLevel < level)
             .OrderBy(e => e.NameEn)
             .ToListAsync(cancellationToken);
+    }
+    #endregion
+
+    #region Login
+    public async Task<bool> TryLinkLoginAsync(int employeeId, Guid userId, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var changedBy = _currentUser.EmployeeId;
+        try
+        {
+            // The condition and the change are one UPDATE. When two admins come together, the second finds that UserId is not empty any more.
+            // It does not pass through SaveChanges, so it fills UpdatedAt and UpdatedBy itself.
+            var rows = await _context.Employees
+                .Where(e => e.EmployeeId == employeeId && e.UserId == null && e.IsActive)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(e => e.UserId, userId)
+                    .SetProperty(e => e.UpdatedAt, now)
+                    .SetProperty(e => e.UpdatedBy, changedBy), cancellationToken);
+            return rows == 1;
+        }
+        catch (SqlException exception) when (exception.IsDuplicate())
+        {
+            throw new ConflictException("This login already belongs to an employee.");
+        }
     }
     #endregion
 

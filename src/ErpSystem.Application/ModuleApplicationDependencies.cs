@@ -3,6 +3,7 @@ using System.Reflection;
 using ErpSystem.Application.Behaviors;
 using ErpSystem.Application.Features.Auth;
 using ErpSystem.Application.Features.Employees;
+using ErpSystem.Application.Features.Users;
 using ErpSystem.Application.Interfaces;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,8 @@ public static class ModuleApplicationDependencies
 
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<ReportingLine>();
+        services.AddScoped<LoginCreator>();
+        services.AddScoped<EmployeeLink>();
 
         return services;
     }
