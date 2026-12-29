@@ -209,6 +209,27 @@ public class UserRepository : IUserRepository
     }
     #endregion
 
+    #region Roles
+    public async Task WaitForOtherRoleChangesAsync(CancellationToken cancellationToken)
+    {
+        // A lock with a name, not on a row, so sign-in and the other pages never wait for it. SQL Server opens it when the transaction ends.
+        await _context.Database.ExecuteSqlAsync($"EXEC sp_getapplock @Resource = 'ChangeRoles', @LockMode = 'Exclusive', @LockOwner = 'Transaction'", cancellationToken);
+    }
+
+    public async Task SetRolesAsync(Guid userId, IReadOnlyCollection<AppRole> roles, CancellationToken cancellationToken)
+    {
+        var names = roles.Select(role => role.ToString()).ToList();
+        var newIds = await _context.Roles.Where(r => names.Contains(r.Name!)).Select(r => r.Id).ToListAsync(cancellationToken);
+        var oldLinks = await _context.UserRoles.Where(link => link.UserId == userId).ToListAsync(cancellationToken);
+
+        _context.UserRoles.RemoveRange(oldLinks.Where(link => !newIds.Contains(link.RoleId)));
+        _context.UserRoles.AddRange(newIds
+            .Where(id => oldLinks.All(link => link.RoleId != id))
+            .Select(id => new IdentityUserRole<Guid> { UserId = userId, RoleId = id }));
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+    #endregion
+
     #region Change password
     public async Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword)
     {
