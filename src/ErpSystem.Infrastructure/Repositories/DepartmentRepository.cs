@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Departments.DTOs;
 using ErpSystem.Application.Interfaces.IRepository;
+using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Models.Organisation;
 using ErpSystem.Infrastructure.DBContext;
 using Microsoft.EntityFrameworkCore;
@@ -92,6 +93,24 @@ public class DepartmentRepository : IDepartmentRepository
                 _context.Teams.Count(t => t.DepartmentId == id && t.IsActive),
                 _context.WorkDomains.Count(w => w.OwnerDepartmentId == id && w.IsActive)))
             .FirstAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasCurrentRoleAsync(int id, PositionLevel level, CancellationToken cancellationToken)
+    {
+        return await _context.DepartmentRoles.AnyAsync(r => r.DepartmentId == id && r.ValidTo == null
+            && (level == PositionLevel.Manager ? r.IsManager : r.IsSupervisor), cancellationToken);
+    }
+    #endregion
+
+    #region Employee number
+    public async Task<int> TakeNextEmployeeNumberAsync(int id, CancellationToken cancellationToken)
+    {
+        // One UPDATE in the database, not "read, add 1, save". It locks the row until the transaction ends, so nobody gets the same number.
+        await _context.Departments
+            .Where(d => d.DepartmentId == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(d => d.LastEmployeeNumber, d => d.LastEmployeeNumber + 1), cancellationToken);
+
+        return await _context.Departments.Where(d => d.DepartmentId == id).Select(d => d.LastEmployeeNumber).FirstAsync(cancellationToken);
     }
     #endregion
 }

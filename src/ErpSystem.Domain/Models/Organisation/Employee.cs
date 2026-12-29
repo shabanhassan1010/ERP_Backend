@@ -8,7 +8,7 @@ namespace ErpSystem.Domain.Models.Organisation;
 public class Employee : AuditableEntity
 {
     public int EmployeeId { get; set; }
-    public string EmployeeCode { get; set; } = string.Empty;
+    public string EmployeeCode { get; set; } = string.Empty;   // e.g. HO-IT-001. Made by the system
     public int CompanyId { get; set; }
     public int DepartmentId { get; set; }
     public int JobTitleId { get; set; }

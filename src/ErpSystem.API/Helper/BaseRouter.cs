@@ -57,4 +57,11 @@ public static class BaseRouter
         public const string Activate = Id + "/activate";
         public const string Deactivate = Id + "/deactivate";
     }
+
+    public static class EmployeeRouter
+    {
+        public const string Base = Rule + "/employees";
+        public const string Id = Base + "/{id:int}";
+        public const string PossibleManagers = Base + "/possible-managers";
+    }
 }
