@@ -7,6 +7,8 @@ public interface IUnitOfWork
 {
     IUserRepository Users { get; }
     IRefreshTokenRepository RefreshTokens { get; }
+    ICompanyRepository Companies { get; }
+    IBranchRepository Branches { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 

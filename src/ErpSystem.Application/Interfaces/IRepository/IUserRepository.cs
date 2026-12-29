@@ -1,5 +1,6 @@
 using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Application.Features.Me.DTOs;
+using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Identity;
 
 namespace ErpSystem.Application.Interfaces.IRepository;
@@ -21,6 +22,9 @@ public interface IUserRepository
     // True = this was one wrong try too many, and the login is locked now.
     Task<bool> RecordWrongPasswordAsync(Guid userId);
     Task ClearWrongPasswordsAsync(Guid userId);
+
+    // Saves the login, then its role: call it inside a transaction. The list has the password rules that failed; empty = created.
+    Task<IReadOnlyList<string>> CreateAsync(ApplicationUser user, string password, AppRole role);
 
     // Checks the password rules, then saves the new hash. The list has the rules that failed; empty = changed.
     Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword);

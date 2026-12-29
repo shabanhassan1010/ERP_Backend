@@ -20,4 +20,25 @@ public static class BaseRouter
         public const string Base = Rule + "/me";
         public const string Access = Base + "/access";
     }
+
+    public static class UserRouter
+    {
+        public const string HrAdmin = Rule + "/users/hr-admin";
+    }
+
+    public static class CompanyRouter
+    {
+        public const string Base = Rule + "/companies";
+        public const string Id = Base + "/{id:int}";
+        public const string Activate = Id + "/activate";
+        public const string Deactivate = Id + "/deactivate";
+    }
+
+    public static class BranchRouter
+    {
+        public const string Base = Rule + "/branches";
+        public const string Id = Base + "/{id:int}";
+        public const string Activate = Id + "/activate";
+        public const string Deactivate = Id + "/deactivate";
+    }
 }

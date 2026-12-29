@@ -6,6 +6,7 @@ using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Auth.DTOs;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Identity;
+using ErpSystem.Domain.Models.Organisation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,6 +66,12 @@ public abstract class ApiTestBase
         return device.PostAsJsonAsync(ChangePasswordUrl, new { currentPassword, newPassword, confirmPassword = confirmPassword ?? newPassword });
     }
 
+    protected static async Task<T> ReadDataAsync<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        Assert.Equal(expected, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<ApiResponse<T>>())!.Data!;
+    }
+
     protected static async Task<LoginResponse> ReadLoginAsync(HttpResponseMessage response)
     {
         return (await response.Content.ReadFromJsonAsync<ApiResponse<LoginResponse>>())!.Data!;
@@ -80,6 +87,26 @@ public abstract class ApiTestBase
     {
         await using var context = Api.CreateContext();
         return await context.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+    }
+
+    // An owner, because an owner reports to nobody, so one employee is enough.
+    protected async Task<Employee> CreateEmployeeAsync(ApplicationUser user, string name)
+    {
+        var company = new Company { Code = user.UserName!, NameEn = "Test company" };
+        await using var context = Api.CreateContext();
+        var employee = new Employee
+        {
+            EmployeeCode = user.UserName!,
+            NameEn = name,
+            UserId = user.Id,
+            Company = company,
+            Department = new Department { Code = "HO", NameEn = "Head office", Company = company },
+            JobTitle = new JobTitle { NameEn = "Company Owner", PositionLevel = PositionLevel.Owner },
+            PositionLevel = PositionLevel.Owner
+        };
+        context.Employees.Add(employee);
+        await context.SaveChangesAsync();
+        return employee;
     }
 
     // Instead of waiting 5 minutes: the end of the lock is moved to the past. Or to the far future, for a disabled login.

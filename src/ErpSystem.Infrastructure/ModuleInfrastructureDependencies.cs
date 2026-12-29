@@ -66,6 +66,8 @@ public static class ModuleInfrastructureDependencies
         #region Repositories
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ICompanyRepository, CompanyRepository>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         #endregion
 

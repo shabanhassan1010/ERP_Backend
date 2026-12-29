@@ -5,8 +5,6 @@ using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Me;
 using ErpSystem.Application.Features.Me.DTOs;
 using ErpSystem.Domain.Enums;
-using ErpSystem.Domain.Identity;
-using ErpSystem.Domain.Models.Organisation;
 using ErpSystem.IntegrationTests.Setup;
 #endregion
 
@@ -29,24 +27,6 @@ public class MyAccessTests : ApiTestBase
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl!.NoStore);
         return (await response.Content.ReadFromJsonAsync<ApiResponse<MyAccessResponse>>())!.Data!;
-    }
-
-    // An owner, because an owner reports to nobody, so one employee is enough.
-    private async Task CreateEmployeeAsync(ApplicationUser user, string name)
-    {
-        var company = new Company { Code = user.UserName!, NameEn = "Test company" };
-        await using var context = Api.CreateContext();
-        context.Employees.Add(new Employee
-        {
-            EmployeeCode = user.UserName!,
-            NameEn = name,
-            UserId = user.Id,
-            Company = company,
-            Department = new Department { Code = "HO", NameEn = "Head office", Company = company },
-            JobTitle = new JobTitle { NameEn = "Company Owner", PositionLevel = PositionLevel.Owner },
-            PositionLevel = PositionLevel.Owner
-        });
-        await context.SaveChangesAsync();
     }
     #endregion
 

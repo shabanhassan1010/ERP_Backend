@@ -23,9 +23,9 @@ public static class ModuleApiDependencies
             })
             .ConfigureApiBehaviorOptions(options =>
             {
-                // A body that is not correct JSON never reaches the validators. Give it the same shape as our other errors.
+                // Wrong JSON, or a word where a number must be, never reaches the validators. Give it the same shape as our other errors.
                 options.InvalidModelStateResponseFactory = _ =>
-                    new BadRequestObjectResult(new ErrorResponse { Message = "The request is not correct JSON." });
+                    new BadRequestObjectResult(new ErrorResponse { Message = "The request could not be read. Check the JSON, and the values in the address." });
             });
         #endregion
 
