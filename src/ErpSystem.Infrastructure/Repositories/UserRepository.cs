@@ -222,6 +222,31 @@ public class UserRepository : IUserRepository
     }
     #endregion
 
+    #region Who to tell
+    public async Task<List<Guid>> GetIdsInRoleAsync(AppRole role, CancellationToken cancellationToken)
+    {
+        var disabledFrom = DisabledFrom();
+        return await _context.Users
+            .Where(u => u.LockoutEnd == null || u.LockoutEnd <= disabledFrom)
+            .Where(u => _context.UserRoles.Any(link => link.UserId == u.Id
+                && _context.Roles.Any(r => r.Id == link.RoleId && r.Name == role.ToString())))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken)
+    {
+        var disabledFrom = DisabledFrom();
+        return await _context.Users
+            .Where(u => u.LockoutEnd == null || u.LockoutEnd <= disabledFrom)
+            .Where(u => u.Employee!.IsActive && (u.Employee.EmployeeId == managerEmployeeId
+                || _context.DepartmentRoles.Any(r => r.EmployeeId == u.Employee.EmployeeId && r.DepartmentId == departmentId
+                    && r.ValidTo == null && (r.IsManager || r.IsSupervisor))))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+    }
+    #endregion
+
     #region What goes in the token
     public async Task<IList<string>> GetRolesAsync(ApplicationUser user)
     {

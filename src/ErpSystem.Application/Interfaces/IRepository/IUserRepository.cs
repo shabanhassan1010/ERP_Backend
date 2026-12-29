@@ -41,6 +41,12 @@ public interface IUserRepository
     // Every access token that was made before this moment stops working.
     Task ChangeSecurityStampAsync(Guid userId);
 
+    // Who to tell. Without the disabled logins.
+    Task<List<Guid>> GetIdsInRoleAsync(AppRole role, CancellationToken cancellationToken);
+
+    // The managers and supervisors of a department today, and the person that the new employee reports to. Those without a login are not in the list.
+    Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken);
+
     Task<IList<string>> GetRolesAsync(ApplicationUser user);
     Task<int?> GetEmployeeIdAsync(Guid userId, CancellationToken cancellationToken);   // null = a login without an employee
 }

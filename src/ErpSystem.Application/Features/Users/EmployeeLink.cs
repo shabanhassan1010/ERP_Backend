@@ -1,3 +1,4 @@
+using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Exceptions;
 
@@ -13,14 +14,15 @@ public class EmployeeLink
         _unitOfWork = unitOfWork;
     }
 
-    // A clear message for the usual mistakes.
-    public async Task CheckEmployeeIsFreeAsync(int employeeId, CancellationToken cancellationToken)
+    // A clear message for the usual mistakes. Gives the employee back when everything is fine.
+    public async Task<EmployeeResponse> CheckEmployeeIsFreeAsync(int employeeId, CancellationToken cancellationToken)
     {
         var employee = await _unitOfWork.Employees.GetAsync(employeeId, cancellationToken);
         if (employee is null || !employee.IsActive)
             throw new BusinessException("The employee does not exist or is not active.");
         if (employee.HasLogin)
             throw new BusinessException("This employee already has a login.");
+        return employee;
     }
 
     // The real lock. If another admin was faster, nothing is linked and the transaction takes everything back.

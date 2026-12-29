@@ -12,6 +12,7 @@ public interface IUnitOfWork
     IDepartmentRepository Departments { get; }
     IJobTitleRepository JobTitles { get; }
     IEmployeeRepository Employees { get; }
+    INotificationRepository Notifications { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 

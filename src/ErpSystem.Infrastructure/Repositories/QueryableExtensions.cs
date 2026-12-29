@@ -6,7 +6,7 @@ namespace ErpSystem.Infrastructure.Repositories;
 public static class QueryableExtensions
 {
     // The last step of every list: count all the rows, then read one page. Sort before calling it, or the pages can repeat rows.
-    public static async Task<PagedResult<T>> ToPageAsync<T>(this IQueryable<T> rows, PagedQuery query, CancellationToken cancellationToken)
+    public static async Task<PagedResult<T>> ToPageAsync<T>(this IQueryable<T> rows, PageRequest query, CancellationToken cancellationToken)
     {
         return new PagedResult<T>
         {
