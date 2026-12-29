@@ -243,6 +243,27 @@ public class UserRepository : IUserRepository
     }
     #endregion
 
+    #region Reset password
+    public async Task<IReadOnlyList<string>> ResetPasswordAsync(ApplicationUser user, string newPassword)
+    {
+        user.MustChangePassword = true;   // the admin knows this password, so it is only for the next sign-in
+        user.AccessFailedCount = 0;
+
+        // Opens the lock of 5 wrong passwords. A disabled login stays disabled: its end is far in the future.
+        if (user.LockoutEnd <= DisabledFrom())
+            user.LockoutEnd = null;
+
+        // Two steps, because Identity has no "replace". Each one also makes a new SecurityStamp, so the open access tokens stop.
+        var removed = await _userManager.RemovePasswordAsync(user);
+        if (!removed.Succeeded)
+            throw new ConflictException("Somebody has just changed this login. Try again.");
+
+        // Checks our password rules. If one fails, the caller cancels the transaction, and the old password is back.
+        var added = await _userManager.AddPasswordAsync(user, newPassword);
+        return added.Errors.Select(e => e.Description).ToList();
+    }
+    #endregion
+
     #region Who to tell
     public async Task<List<Guid>> GetIdsInRoleAsync(AppRole role, CancellationToken cancellationToken)
     {

@@ -44,6 +44,10 @@ public interface IUserRepository
     // Checks the password rules, then saves the new hash. The list has the rules that failed; empty = changed.
     Task<IReadOnlyList<string>> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword);
 
+    // Without the old password: for the admin only. The person must change it at the next sign-in. Call it inside a transaction.
+    // The list has the rules that failed; empty = changed.
+    Task<IReadOnlyList<string>> ResetPasswordAsync(ApplicationUser user, string newPassword);
+
     // Every access token that was made before this moment stops working.
     Task ChangeSecurityStampAsync(Guid userId);
 
