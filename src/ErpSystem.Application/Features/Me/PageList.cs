@@ -3,15 +3,18 @@ using ErpSystem.Domain.Enums;
 namespace ErpSystem.Application.Features.Me;
 
 // Which pages a person has. This is for the menu only: each endpoint has its own [Authorize], and that is the real lock.
-// For now it depends on the login role. The pages of managers, supervisors and teams come with their stories.
+// It depends on the login role. Only the dashboard also depends on the position: the owner, the managers and the supervisors have one.
 public static class PageList
 {
-    public static List<string> For(IReadOnlyCollection<string> roles)
+    public static List<string> For(IReadOnlyCollection<string> roles, PositionLevel? position)
     {
         var pages = new List<string> { PageKeys.Profile };   // everyone has it
 
         var isSystemAdmin = roles.Contains(nameof(AppRole.SystemAdmin));
         var isHrAdmin = roles.Contains(nameof(AppRole.HrAdmin));
+
+        if (isSystemAdmin || isHrAdmin || position < PositionLevel.Employee)   // a smaller number is a higher position. null < anything is false
+            pages.Add(PageKeys.Dashboard);
 
         // The system admin has no tickets, unless they are an employee too.
         if (roles.Contains(nameof(AppRole.Employee)))
@@ -28,4 +31,7 @@ public static class PageList
 
         return pages;
     }
+
+    // The first page after sign-in.
+    public static string HomeOf(List<string> pages) => pages.Contains(PageKeys.Dashboard) ? PageKeys.Dashboard : PageKeys.Profile;
 }

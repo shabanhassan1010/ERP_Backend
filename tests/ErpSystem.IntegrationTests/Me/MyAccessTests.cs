@@ -37,7 +37,7 @@ public class MyAccessTests : ApiTestBase
 
         var access = await ReadAccessAsync(await SignInAsync(admin));
 
-        Assert.Equal([PageKeys.Profile, PageKeys.People, PageKeys.Users, PageKeys.WorkDomains], access.Pages);
+        Assert.Equal([PageKeys.Profile, PageKeys.Dashboard, PageKeys.People, PageKeys.Users, PageKeys.WorkDomains], access.Pages);
         Assert.Equal(["SystemAdmin"], access.Roles);
         Assert.Equal(admin.UserName, access.DisplayName);   // no employee, so the user name
     }
@@ -50,7 +50,8 @@ public class MyAccessTests : ApiTestBase
 
         var access = await ReadAccessAsync(await SignInAsync(heba));
 
-        Assert.Equal([PageKeys.Profile, PageKeys.Tickets, PageKeys.People], access.Pages);
+        Assert.Equal([PageKeys.Profile, PageKeys.Dashboard, PageKeys.Tickets, PageKeys.People], access.Pages);
+        Assert.Equal(PageKeys.Dashboard, access.HomePage);
         Assert.Equal(["Employee", "HrAdmin"], access.Roles);
         Assert.Equal(heba.UserName, access.UserName);
         Assert.Equal("Heba Test", access.DisplayName);
@@ -61,7 +62,9 @@ public class MyAccessTests : ApiTestBase
     {
         var device = await SignInAsync(await CreateLoginAsync(roles: AppRole.Employee));
 
-        Assert.Equal([PageKeys.Profile, PageKeys.Tickets], (await ReadAccessAsync(device)).Pages);
+        var access = await ReadAccessAsync(device);
+        Assert.Equal([PageKeys.Profile, PageKeys.Tickets], access.Pages);
+        Assert.Equal(PageKeys.Profile, access.HomePage);
         await ReadErrorAsync(await device.GetAsync(ProbeController.AdminOnly), HttpStatusCode.Forbidden);   // the server is the real lock
     }
 

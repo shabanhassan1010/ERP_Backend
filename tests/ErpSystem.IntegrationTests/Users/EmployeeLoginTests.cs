@@ -82,7 +82,7 @@ public class EmployeeLoginTests : ApiTestBase
         UseToken(device, await ReadLoginAsync(await ChangePasswordAsync(device, Password, "Blue7River")));
         var access = await ReadDataAsync<MyAccessResponse>(await device.GetAsync("api/v1/me/access"));
         Assert.Equal(nada.NameEn, access.DisplayName);
-        Assert.Equal(["profile", "tickets"], access.Pages.Order());
+        Assert.Equal(["dashboard", "profile", "tickets"], access.Pages.Order());   // the test employee is an owner, so there is a dashboard
     }
 
     [Fact]   // rows 3 and 4
@@ -149,7 +149,7 @@ public class EmployeeLoginTests : ApiTestBase
         // Her old token stops, and a refresh gives one that knows the employee.
         await ReadErrorAsync(await heba.GetAsync("api/v1/me/access"), HttpStatusCode.Unauthorized);
         UseToken(heba, await ReadLoginAsync(await heba.PostAsync("api/v1/auth/refresh", null)));
-        Assert.Equal(["people", "profile", "tickets"], (await ReadDataAsync<MyAccessResponse>(await heba.GetAsync("api/v1/me/access"))).Pages.Order());
+        Assert.Equal(["dashboard", "people", "profile", "tickets"], (await ReadDataAsync<MyAccessResponse>(await heba.GetAsync("api/v1/me/access"))).Pages.Order());   // the test employee is an owner, so there is a dashboard
 
         // What she writes from now on carries her name.
         var code = NewName();

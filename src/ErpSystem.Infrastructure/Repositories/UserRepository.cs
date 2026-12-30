@@ -119,7 +119,10 @@ public class UserRepository : IUserRepository
                     .Where(link => link.UserId == u.Id)
                     .Join(_context.Roles, link => link.RoleId, role => role.Id, (link, role) => role.Name!)
                     .OrderBy(name => name)
-                    .ToList()))
+                    .ToList(),
+                u.Employee == null || !u.Employee.IsActive
+                    ? null
+                    : new UserPlace(u.Employee.EmployeeId, u.Employee.PositionLevel, u.Employee.CompanyId, u.Employee.DepartmentId)))
             .FirstOrDefaultAsync(cancellationToken);
     }
     #endregion

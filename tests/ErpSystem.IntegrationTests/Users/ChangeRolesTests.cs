@@ -73,7 +73,7 @@ public class ChangeRolesTests : ApiTestBase
 
         Assert.Equal(["Employee", "HrAdmin"], user.Roles);
         await RefreshAsync(heba);
-        Assert.Equal(["people", "profile", "tickets"], await PagesAsync(heba));
+        Assert.Equal(["dashboard", "people", "profile", "tickets"], await PagesAsync(heba));   // the test employee is an owner, so there is a dashboard
         Assert.Equal(HttpStatusCode.Created, (await AddCompanyAsync(heba)).StatusCode);
     }
 
@@ -92,7 +92,7 @@ public class ChangeRolesTests : ApiTestBase
         await ReadErrorAsync(await AddCompanyAsync(heba), HttpStatusCode.Forbidden);
 
         // She is still an employee: her own pages work, and she can sign in again.
-        Assert.Equal(["profile", "tickets"], await PagesAsync(heba));
+        Assert.Equal(["dashboard", "profile", "tickets"], await PagesAsync(heba));   // the test employee is an owner, so there is a dashboard
         await SignInAsync(login);
     }
 
