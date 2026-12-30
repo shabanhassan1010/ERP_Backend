@@ -4,6 +4,7 @@ namespace ErpSystem.Application.Features.Me;
 public static class PageKeys
 {
     public const string Profile = "profile";
+    public const string Dashboard = "dashboard";         // numbers, different for each role and position
     public const string Tickets = "tickets";
     public const string People = "people";               // employees and departments
     public const string Users = "users";                 // logins and their roles

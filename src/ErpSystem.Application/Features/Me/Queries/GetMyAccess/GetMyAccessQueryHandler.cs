@@ -28,12 +28,14 @@ public class GetMyAccessQueryHandler : IRequestHandler<GetMyAccessQuery, MyAcces
         var access = await _unitOfWork.Users.GetAccessAsync(_currentUser.UserId, cancellationToken)
             ?? throw new AuthenticationFailedException("Your session has ended. Sign in again.");
 
+        var pages = PageList.For(access.Roles, access.Place?.PositionLevel);
         return new MyAccessResponse
         {
             UserName = access.UserName,
             DisplayName = access.EmployeeName ?? access.UserName,
             Roles = access.Roles,
-            Pages = PageList.For(access.Roles)
+            Pages = pages,
+            HomePage = PageList.HomeOf(pages)
         };
     }
 }

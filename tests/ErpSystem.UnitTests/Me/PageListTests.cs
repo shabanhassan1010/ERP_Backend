@@ -1,21 +1,27 @@
 using ErpSystem.Application.Features.Me;
+using ErpSystem.Domain.Enums;
 
 namespace ErpSystem.UnitTests.Me;
 
 public class PageListTests
 {
     [Theory]
-    [InlineData("", "profile")]   // a login without a role
-    [InlineData("Employee", "profile,tickets")]
-    [InlineData("HrAdmin", "profile,people")]
-    [InlineData("HrAdmin,Employee", "profile,tickets,people")]
-    [InlineData("SystemAdmin", "profile,people,users,work-domains")]
-    [InlineData("SystemAdmin,Employee", "profile,tickets,people,users,work-domains")]
-    [InlineData("SystemAdmin,HrAdmin,Employee", "profile,tickets,people,users,work-domains")]   // people only once
-    public void For_Should_GiveThePagesOfTheRoles(string roles, string pages)
+    [InlineData("", null, "profile")]   // a login without a role
+    [InlineData("Employee", null, "profile,tickets")]
+    [InlineData("Employee", PositionLevel.Employee, "profile,tickets")]   // no dashboard for now
+    [InlineData("Employee", PositionLevel.Supervisor, "profile,dashboard,tickets")]
+    [InlineData("Employee", PositionLevel.Manager, "profile,dashboard,tickets")]
+    [InlineData("Employee", PositionLevel.Owner, "profile,dashboard,tickets")]
+    [InlineData("HrAdmin", null, "profile,dashboard,people")]
+    [InlineData("HrAdmin,Employee", PositionLevel.Employee, "profile,dashboard,tickets,people")]
+    [InlineData("SystemAdmin", null, "profile,dashboard,people,users,work-domains")]
+    [InlineData("SystemAdmin,Employee", PositionLevel.Employee, "profile,dashboard,tickets,people,users,work-domains")]
+    [InlineData("SystemAdmin,HrAdmin,Employee", PositionLevel.Supervisor, "profile,dashboard,tickets,people,users,work-domains")]   // each page only once
+    public void For_Should_GiveThePagesOfTheRolesAndThePosition(string roles, PositionLevel? position, string pages)
     {
-        var result = PageList.For(roles.Split(',', StringSplitOptions.RemoveEmptyEntries));
+        var result = PageList.For(roles.Split(',', StringSplitOptions.RemoveEmptyEntries), position);
 
         Assert.Equal(pages.Split(','), result);
+        Assert.Equal(pages.Contains("dashboard") ? "dashboard" : "profile", PageList.HomeOf(result));
     }
 }

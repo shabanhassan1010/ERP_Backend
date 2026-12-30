@@ -13,6 +13,7 @@ public interface IUnitOfWork
     IJobTitleRepository JobTitles { get; }
     IEmployeeRepository Employees { get; }
     INotificationRepository Notifications { get; }
+    IDashboardRepository Dashboard { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 

@@ -15,6 +15,12 @@ public static class BaseRouter
     }
 
     // "me" = the person who is signed in
+    public static class DashboardRouter
+    {
+        public const string Base = Rule + "/dashboard";
+        public const string Department = Base + "/departments/{id:int}";
+    }
+
     public static class MeRouter
     {
         public const string Base = Rule + "/me";
