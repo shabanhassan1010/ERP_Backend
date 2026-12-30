@@ -48,7 +48,8 @@ public class EmployeeRepository : IEmployeeRepository
         ManagerName = e.Manager == null ? null : e.Manager.NameEn,
         HasLogin = e.UserId != null,
         IsActive = e.IsActive,
-        LeftOn = e.Exits.Where(x => x.ReturnedOn == null).Select(x => (DateOnly?)x.LeftOn).FirstOrDefault()
+        LeftOn = e.Exits.Where(x => x.ReturnedOn == null).Select(x => (DateOnly?)x.LeftOn).FirstOrDefault(),
+        OldCodes = e.Transfers.OrderByDescending(t => t.EmployeeTransferId).Select(t => t.OldEmployeeCode).ToList()
     };
 
     public async Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, bool? hasLogin, CancellationToken cancellationToken)
@@ -69,7 +70,8 @@ public class EmployeeRepository : IEmployeeRepository
 
         var search = query.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
-            employees = employees.Where(e => e.EmployeeCode.Contains(search) || e.NameEn.Contains(search) || e.NameAr!.Contains(search));
+            employees = employees.Where(e => e.EmployeeCode.Contains(search) || e.NameEn.Contains(search) || e.NameAr!.Contains(search)
+                || e.Transfers.Any(t => t.OldEmployeeCode.Contains(search)));
 
         return await employees
             .OrderBy(e => e.NameEn).ThenBy(e => e.EmployeeId)
@@ -157,20 +159,29 @@ public class EmployeeRepository : IEmployeeRepository
     }
     #endregion
 
-    #region Leaving and coming back
+    #region Leaving, coming back and moving
     public async Task<EmployeeExit?> FindOpenExitAsync(int employeeId, CancellationToken cancellationToken)
     {
         return await _context.EmployeeExits.FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ReturnedOn == null, cancellationToken);
     }
 
-    public async Task<DateOnly?> GetLastReturnAsync(int employeeId, CancellationToken cancellationToken)
+    public async Task<DateOnly?> GetWorksHereFromAsync(int employeeId, CancellationToken cancellationToken)
     {
-        return await _context.EmployeeExits.Where(x => x.EmployeeId == employeeId).MaxAsync(x => x.ReturnedOn, cancellationToken);
+        var days = await _context.Employees
+            .Where(e => e.EmployeeId == employeeId)
+            .Select(e => new { e.HireDate, ReturnedOn = e.Exits.Max(x => x.ReturnedOn), MovedOn = e.Transfers.Max(t => (DateOnly?)t.TransferredOn) })
+            .FirstAsync(cancellationToken);
+        return new[] { days.HireDate, days.ReturnedOn, days.MovedOn }.Max();   // Max leaves out the empty ones
     }
 
     public void AddExit(EmployeeExit exit)
     {
         _context.EmployeeExits.Add(exit);
+    }
+
+    public void AddTransfer(EmployeeTransfer transfer)
+    {
+        _context.EmployeeTransfers.Add(transfer);
     }
     #endregion
 
@@ -206,7 +217,8 @@ public class EmployeeRepository : IEmployeeRepository
     #region To check
     public async Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken)
     {
-        return await _context.Employees.AnyAsync(e => e.EmployeeCode == code, cancellationToken);
+        return await _context.Employees.AnyAsync(e => e.EmployeeCode == code, cancellationToken)
+            || await _context.EmployeeTransfers.AnyAsync(t => t.OldEmployeeCode == code, cancellationToken);
     }
     #endregion
 }

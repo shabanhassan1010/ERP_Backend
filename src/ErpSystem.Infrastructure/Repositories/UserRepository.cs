@@ -141,7 +141,8 @@ public class UserRepository : IUserRepository
         var search = query.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
             users = users.Where(u => u.UserName!.Contains(search) || u.Email!.Contains(search)
-                || u.Employee!.NameEn.Contains(search) || u.Employee.NameAr!.Contains(search) || u.Employee.EmployeeCode.Contains(search));
+                || u.Employee!.NameEn.Contains(search) || u.Employee.NameAr!.Contains(search) || u.Employee.EmployeeCode.Contains(search)
+                || u.Employee.Transfers.Any(t => t.OldEmployeeCode.Contains(search)));
 
         return await ToResponse(users.OrderBy(u => u.UserName).ThenBy(u => u.Id)).ToPageAsync(query, cancellationToken);
     }

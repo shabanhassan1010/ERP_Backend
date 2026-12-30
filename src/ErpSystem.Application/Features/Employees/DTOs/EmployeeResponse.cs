@@ -11,6 +11,9 @@ public class EmployeeResponse
     public string? Email { get; set; }
     public DateOnly? HireDate { get; set; }
 
+    // The codes from before each transfer, newest first. The search finds them too.
+    public List<string> OldCodes { get; set; } = [];
+
     public int CompanyId { get; set; }
     public string CompanyName { get; set; } = string.Empty;
     public int DepartmentId { get; set; }

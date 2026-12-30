@@ -18,6 +18,7 @@ public class LeavingCommandHandler :
 {
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
+    private readonly EmployeeLocker _locker;
     private readonly ReportingLine _reportingLine;
     private readonly DepartmentLeads _departmentLeads;
     private readonly LoginCloser _loginCloser;
@@ -27,10 +28,11 @@ public class LeavingCommandHandler :
     #endregion
 
     #region Constructor
-    public LeavingCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, DepartmentLeads departmentLeads, LoginCloser loginCloser,
+    public LeavingCommandHandler(IUnitOfWork unitOfWork, EmployeeLocker locker, ReportingLine reportingLine, DepartmentLeads departmentLeads, LoginCloser loginCloser,
                                  Notifier notifier, ICurrentUser currentUser, ILogger<LeavingCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
+        _locker = locker;
         _reportingLine = reportingLine;
         _departmentLeads = departmentLeads;
         _loginCloser = loginCloser;
@@ -51,21 +53,16 @@ public class LeavingCommandHandler :
     // Step 2: do it. All of it or nothing. The record is never deleted.
     public async Task<EmployeeStatusResponse> Handle(DeactivateEmployeeCommand request, CancellationToken cancellationToken)
     {
-        var departmentId = (await _unitOfWork.Employees.GetAsync(request.EmployeeId, cancellationToken)
-            ?? throw new NotFoundException("This employee does not exist.")).DepartmentId;
-
         List<Employee> moved = [];
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             // 1. Nobody else changes the admins or this department now. Everything is read again after the locks.
             await _unitOfWork.Users.WaitForOtherAdminChangesAsync(cancellationToken);
-            await _unitOfWork.Departments.LockAsync(departmentId, cancellationToken);
-
-            var employee = await FindAsync(request.EmployeeId, cancellationToken);
+            var employee = await _locker.FindAndLockAsync(request.EmployeeId, cancellationToken);
             CheckCanLeave(employee);
-            var startedOn = await _unitOfWork.Employees.GetLastReturnAsync(employee.EmployeeId, cancellationToken) ?? employee.HireDate;
+            var startedOn = await _unitOfWork.Employees.GetWorksHereFromAsync(employee.EmployeeId, cancellationToken);
             if (request.LeftOn < startedOn)
-                throw new BusinessException($"The last working day can't be before the first one: {startedOn:yyyy-MM-dd}.");
+                throw new BusinessException($"The last working day can't be before {startedOn:yyyy-MM-dd}, the day this employee started in the current department.");
 
             // 2. The people under this person go to their new managers.
             var reports = await GetReportsAsync(employee, cancellationToken);
@@ -79,7 +76,7 @@ public class LeavingCommandHandler :
             _unitOfWork.Employees.AddExit(new EmployeeExit { EmployeeId = employee.EmployeeId, LeftOn = request.LeftOn!.Value });
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            await _departmentLeads.UpdateAsync(departmentId, cancellationToken);   // the place of the manager is free now
+            await _departmentLeads.UpdateAsync(employee.DepartmentId, cancellationToken);   // the place of the manager is free now
 
             // 4. The login. After the save, because from then on no admin can link a login to this person.
             var loginId = await _unitOfWork.Employees.GetLoginIdAsync(employee.EmployeeId, cancellationToken);

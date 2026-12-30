@@ -47,6 +47,8 @@ public class DepartmentRow
     public int Employees { get; set; }         // everybody who works there now, the manager and the supervisors too
     public int Joined { get; set; }            // hired, or came back
     public int Left { get; set; }
+    public int MovedIn { get; set; }           // from another department, this month
+    public int MovedOut { get; set; }
     public int WithoutHireDate { get; set; }
 }
 
@@ -62,6 +64,8 @@ public class DepartmentDashboard : PeopleDashboard
     public int DepartmentId { get; set; }
     public string DepartmentName { get; set; } = string.Empty;
     public string CompanyName { get; set; } = string.Empty;
+    public List<ChangeRow> MovedIn { get; set; } = [];    // from another department, this month
+    public List<ChangeRow> MovedOut { get; set; } = [];   // to another department, with the code they have there
 }
 
 public class PersonRow

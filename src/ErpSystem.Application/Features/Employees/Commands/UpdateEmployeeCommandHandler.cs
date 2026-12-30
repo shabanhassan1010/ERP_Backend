@@ -13,25 +13,23 @@ public class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmployeeComman
 {
     #region Constructor
     private readonly IUnitOfWork _unitOfWork;
+    private readonly EmployeeLocker _locker;
     private readonly ReportingLine _reportingLine;
 
-    public UpdateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine)
+    public UpdateEmployeeCommandHandler(IUnitOfWork unitOfWork, EmployeeLocker locker, ReportingLine reportingLine)
     {
         _unitOfWork = unitOfWork;
+        _locker = locker;
         _reportingLine = reportingLine;
     }
     #endregion
 
     public async Task<EmployeeResponse> Handle(UpdateEmployeeCommand request, CancellationToken cancellationToken)
     {
-        var current = await _unitOfWork.Employees.GetAsync(request.Id, cancellationToken)
-            ?? throw new NotFoundException("This employee does not exist.");
-
         // The lock: nobody is promoted in this department while we choose a manager here.
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            await _unitOfWork.Departments.LockAsync(current.DepartmentId, cancellationToken);
-            await ChangeAsync((await _unitOfWork.Employees.FindAsync(request.Id, cancellationToken))!, request, cancellationToken);
+            await ChangeAsync(await _locker.FindAndLockAsync(request.Id, cancellationToken), request, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
 

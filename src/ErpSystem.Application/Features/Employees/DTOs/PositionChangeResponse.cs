@@ -2,7 +2,7 @@ using ErpSystem.Domain.Enums;
 
 namespace ErpSystem.Application.Features.Employees.DTOs;
 
-// What the screen shows before a promotion is saved. Nothing is changed yet.
+// What the screen shows before a promotion or a transfer is saved. Nothing is changed yet.
 public class PositionChangeResponse
 {
     public PositionLevel NewPositionLevel { get; set; }

@@ -16,13 +16,15 @@ public class ChangePositionCommandHandler :
 {
     #region Constructor
     private readonly IUnitOfWork _unitOfWork;
+    private readonly EmployeeLocker _locker;
     private readonly PositionChangePlanner _planner;
     private readonly DepartmentLeads _departmentLeads;
     private readonly Notifier _notifier;
 
-    public ChangePositionCommandHandler(IUnitOfWork unitOfWork, PositionChangePlanner planner, DepartmentLeads departmentLeads, Notifier notifier)
+    public ChangePositionCommandHandler(IUnitOfWork unitOfWork, EmployeeLocker locker, PositionChangePlanner planner, DepartmentLeads departmentLeads, Notifier notifier)
     {
         _unitOfWork = unitOfWork;
+        _locker = locker;
         _planner = planner;
         _departmentLeads = departmentLeads;
         _notifier = notifier;
@@ -47,15 +49,11 @@ public class ChangePositionCommandHandler :
     // Step 2: do it. All of it or nothing.
     public async Task<ChangePositionResponse> Handle(ChangePositionCommand request, CancellationToken cancellationToken)
     {
-        var departmentId = (await _unitOfWork.Employees.GetAsync(request.EmployeeId, cancellationToken)
-            ?? throw new NotFoundException("This employee does not exist.")).DepartmentId;
-
         List<Employee> moved = [];
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             // 1. Nobody else changes this department now. The plan is made again, because it may be different from what HR saw.
-            await _unitOfWork.Departments.LockAsync(departmentId, cancellationToken);
-            var employee = await FindAsync(request.EmployeeId, cancellationToken);
+            var employee = await _locker.FindAndLockAsync(request.EmployeeId, cancellationToken);
             var plan = await _planner.MakeAsync(employee, request.JobTitleId, cancellationToken);
 
             // 2. Every choice is checked before anything is written.
@@ -82,7 +80,7 @@ public class ChangePositionCommandHandler :
                 ReportMoves.SetManager(person, self);   // people who left keep their last manager when that is still possible
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            await _departmentLeads.UpdateAsync(departmentId, cancellationToken);
+            await _departmentLeads.UpdateAsync(employee.DepartmentId, cancellationToken);
 
             // 6. Who is told.
             moved = [.. plan.Reports.Select(r => r.Employee).Where(e => e.ManagerEmployeeId != employee.EmployeeId), .. plan.Waiting];

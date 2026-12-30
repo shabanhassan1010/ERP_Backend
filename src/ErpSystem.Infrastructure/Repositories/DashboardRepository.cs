@@ -76,6 +76,8 @@ public class DashboardRepository : IDashboardRepository
                         Joined = d.Employees.Count(e => e.HireDate >= from && e.HireDate <= to)
                                + _context.EmployeeExits.Count(x => x.Employee.DepartmentId == d.DepartmentId && x.ReturnedOn >= from && x.ReturnedOn <= to),
                         Left = _context.EmployeeExits.Count(x => x.Employee.DepartmentId == d.DepartmentId && x.LeftOn >= from && x.LeftOn <= to),
+                        MovedIn = _context.EmployeeTransfers.Count(t => t.ToDepartmentId == d.DepartmentId && t.TransferredOn >= from && t.TransferredOn <= to),
+                        MovedOut = _context.EmployeeTransfers.Count(t => t.FromDepartmentId == d.DepartmentId && t.TransferredOn >= from && t.TransferredOn <= to),
                         WithoutHireDate = d.Employees.Count(e => e.IsActive && e.HireDate == null)
                     }).ToList()
             })
@@ -89,8 +91,13 @@ public class DashboardRepository : IDashboardRepository
             .Select(d => new DepartmentDashboard { DepartmentId = d.DepartmentId, DepartmentName = d.NameEn, CompanyName = d.Company.NameEn })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (department is not null)
-            await FillAsync(department, _context.Employees.Where(e => e.DepartmentId == departmentId), range, cancellationToken);
+        if (department is null)
+            return null;
+
+        await FillAsync(department, _context.Employees.Where(e => e.DepartmentId == departmentId), range, cancellationToken);
+        var transfers = _context.EmployeeTransfers.Where(t => t.TransferredOn >= range.From && t.TransferredOn <= range.To);
+        department.MovedIn = await ToChangesAsync(transfers.Where(t => t.ToDepartmentId == departmentId), cancellationToken);
+        department.MovedOut = await ToChangesAsync(transfers.Where(t => t.FromDepartmentId == departmentId), cancellationToken);
         return department;
     }
 
@@ -142,6 +149,13 @@ public class DashboardRepository : IDashboardRepository
 
         dashboard.Joined = NewestFirst([.. hired, .. returned]);
         dashboard.Left = NewestFirst(left);
+    }
+
+    private static async Task<List<ChangeRow>> ToChangesAsync(IQueryable<EmployeeTransfer> transfers, CancellationToken cancellationToken)
+    {
+        return NewestFirst(await transfers
+            .Select(t => new ChangeRow { EmployeeId = t.EmployeeId, EmployeeCode = t.Employee.EmployeeCode, NameEn = t.Employee.NameEn, Date = t.TransferredOn })
+            .ToListAsync(cancellationToken));
     }
 
     private static List<ChangeRow> NewestFirst(List<ChangeRow> rows) => rows.OrderByDescending(r => r.Date).ThenBy(r => r.NameEn).ToList();

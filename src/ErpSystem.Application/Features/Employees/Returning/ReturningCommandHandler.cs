@@ -17,6 +17,7 @@ public class ReturningCommandHandler :
 {
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
+    private readonly EmployeeLocker _locker;
     private readonly ReportingLine _reportingLine;
     private readonly DepartmentLeads _departmentLeads;
     private readonly Notifier _notifier;
@@ -25,10 +26,11 @@ public class ReturningCommandHandler :
     #endregion
 
     #region Constructor
-    public ReturningCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, DepartmentLeads departmentLeads, Notifier notifier,
+    public ReturningCommandHandler(IUnitOfWork unitOfWork, EmployeeLocker locker, ReportingLine reportingLine, DepartmentLeads departmentLeads, Notifier notifier,
                                    ICurrentUser currentUser, ILogger<ReturningCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
+        _locker = locker;
         _reportingLine = reportingLine;
         _departmentLeads = departmentLeads;
         _notifier = notifier;
@@ -57,14 +59,10 @@ public class ReturningCommandHandler :
     // Step 2: do it. All of it or nothing.
     public async Task<EmployeeStatusResponse> Handle(ActivateEmployeeCommand request, CancellationToken cancellationToken)
     {
-        var departmentId = (await _unitOfWork.Employees.GetAsync(request.EmployeeId, cancellationToken)
-            ?? throw new NotFoundException("This employee does not exist.")).DepartmentId;
-
         List<Employee> moved = [];
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            await _unitOfWork.Departments.LockAsync(departmentId, cancellationToken);
-            var employee = await FindAsync(request.EmployeeId, cancellationToken);
+            var employee = await _locker.FindAndLockAsync(request.EmployeeId, cancellationToken);
             var jobTitle = await CheckCanReturnAsync(employee, cancellationToken);
 
             // 1. The dates.
@@ -87,7 +85,7 @@ public class ReturningCommandHandler :
                 ReportMoves.SetManager(person, new PossibleManagerResponse { EmployeeId = employee.EmployeeId, PositionLevel = employee.PositionLevel });
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            await _departmentLeads.UpdateAsync(departmentId, cancellationToken);
+            await _departmentLeads.UpdateAsync(employee.DepartmentId, cancellationToken);
 
             // 4. The login stays disabled. The system admin hears about it, and opens it.
             await _notifier.EmployeeReturnedAsync(employee, jobTitle.NameEn, manager, moved, cancellationToken);

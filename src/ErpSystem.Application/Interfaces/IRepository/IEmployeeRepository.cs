@@ -32,8 +32,11 @@ public interface IEmployeeRepository
 
     // The row of HR_EMPLOYEE_EXIT that has no return date yet. null = this person did not leave.
     Task<EmployeeExit?> FindOpenExitAsync(int employeeId, CancellationToken cancellationToken);
-    Task<DateOnly?> GetLastReturnAsync(int employeeId, CancellationToken cancellationToken);   // null = this person never came back
+
+    // The latest of three days: hired, came back, or moved to this department. null = none of them is known.
+    Task<DateOnly?> GetWorksHereFromAsync(int employeeId, CancellationToken cancellationToken);
     void AddExit(EmployeeExit exit);
+    void AddTransfer(EmployeeTransfer transfer);
 
     // From the database now, not from the employee we read before: an admin may have linked a login in between.
     Task<Guid?> GetLoginIdAsync(int employeeId, CancellationToken cancellationToken);
@@ -42,5 +45,6 @@ public interface IEmployeeRepository
     Task<bool> TryLinkLoginAsync(int employeeId, Guid userId, CancellationToken cancellationToken);
 
     // To check
+    // Also looks in the old codes of people who moved to another department: a code is never given twice.
     Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
 }
