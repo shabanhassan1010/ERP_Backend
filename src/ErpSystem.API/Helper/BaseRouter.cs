@@ -50,6 +50,8 @@ public static class BaseRouter
         public const string Id = Base + "/{id:int}";
         public const string Activate = Id + "/activate";
         public const string Deactivate = Id + "/deactivate";
+        public const string OwnerChange = Id + "/owner-change";
+        public const string Owner = Id + "/owner";
     }
 
     public static class BranchRouter

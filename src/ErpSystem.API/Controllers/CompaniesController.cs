@@ -1,6 +1,7 @@
 #region
 using ErpSystem.API.Helper;
 using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Features.Companies.ChangeOwner;
 using ErpSystem.Application.Features.Companies.Commands;
 using ErpSystem.Application.Features.Companies.DTOs;
 using ErpSystem.Application.Features.Companies.Queries;
@@ -89,6 +90,35 @@ public class CompaniesController : ControllerBase
     {
         var company = await _sender.Send(new SetCompanyActiveCommand(id, IsActive: true), cancellationToken);
         return Ok(new ApiResponse<CompanyResponse> { Data = company, Success = true, Message = "Company activated." });
+    }
+    #endregion
+
+    #region Change owner
+    // Step 1: what would happen if this employee were the owner? Nothing is saved.
+    [HttpGet(BaseRouter.CompanyRouter.OwnerChange)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<OwnerChangeResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<OwnerChangeResponse>>> GetOwnerChange(int id, [FromQuery] int employeeId, CancellationToken cancellationToken)
+    {
+        var data = await _sender.Send(new GetOwnerChangeQuery { CompanyId = id, EmployeeId = employeeId }, cancellationToken);
+        return Ok(new ApiResponse<OwnerChangeResponse> { Data = data, Success = true });
+    }
+
+    // Step 2: save it. The old owner leaves the company, and their login closes.
+    [HttpPut(BaseRouter.CompanyRouter.Owner)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<ChangeOwnerResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<ChangeOwnerResponse>>> ChangeOwner(int id, [FromBody] ChangeOwnerCommand command, CancellationToken cancellationToken)
+    {
+        command.CompanyId = id;
+        var data = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<ChangeOwnerResponse> { Data = data, Success = true, Message = "Owner changed." });
     }
     #endregion
 }
