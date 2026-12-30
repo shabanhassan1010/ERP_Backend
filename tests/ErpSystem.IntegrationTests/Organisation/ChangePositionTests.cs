@@ -1,12 +1,9 @@
 #region
 using System.Net;
 using System.Net.Http.Json;
-using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Me;
-using ErpSystem.Application.Features.Notifications.DTOs;
 using ErpSystem.Domain.Enums;
-using ErpSystem.Domain.Models.Organisation;
 using ErpSystem.IntegrationTests.Setup;
 using Microsoft.EntityFrameworkCore;
 #endregion
@@ -15,39 +12,13 @@ namespace ErpSystem.IntegrationTests.Organisation;
 
 // HR-03. The row numbers are those of the table in 02-HR.md.
 [Collection(ApiCollection.Name)]
-public class ChangePositionTests : ApiTestBase
+public class ChangePositionTests : DepartmentTestBase
 {
-    private const string Url = "api/v1/employees";
-
     public ChangePositionTests(ErpSystemApi api) : base(api)
     {
     }
 
     #region Helpers
-    // A company with one department, its owner Nabil, and one job title for each position. Every test has its own.
-    private sealed record Place(HttpClient Heba, int DepartmentId, Dictionary<PositionLevel, int> Titles, EmployeeResponse Nabil);
-
-    private async Task<Place> NewPlaceAsync()
-    {
-        var code = Guid.NewGuid().ToString("N")[..12].ToUpper();
-        var department = new Department { Company = new Company { Code = code, NameEn = "Company " + code }, Code = "HR", NameEn = "People" };
-        var titles = Enum.GetValues<PositionLevel>().Select(level => new JobTitle { NameEn = $"{level} {code}", PositionLevel = level }).ToList();
-        await using var context = Api.CreateContext();
-        context.Add(department);
-        context.AddRange(titles);
-        await context.SaveChangesAsync();
-
-        var heba = await SignInAsync(await CreateLoginAsync(roles: AppRole.HrAdmin));
-        var place = new Place(heba, department.DepartmentId, titles.ToDictionary(t => t.PositionLevel, t => t.JobTitleId), null!);
-        return place with { Nabil = await AddAsync(place, PositionLevel.Owner, "Nabil") };
-    }
-
-    private static async Task<EmployeeResponse> AddAsync(Place place, PositionLevel level, string nameEn, EmployeeResponse? manager = null)
-    {
-        var body = new { nameEn, departmentId = place.DepartmentId, jobTitleId = place.Titles[level], managerEmployeeId = manager?.EmployeeId };
-        return (await ReadDataAsync<CreateEmployeeResponse>(await place.Heba.PostAsJsonAsync(Url, body), HttpStatusCode.Created)).Employee;
-    }
-
     private static Task<HttpResponseMessage> PutAsync(Place place, EmployeeResponse employee, PositionLevel level, EmployeeResponse? manager = null,
                                                       params (EmployeeResponse Report, EmployeeResponse Manager)[] reports)
     {
@@ -62,39 +33,6 @@ public class ChangePositionTests : ApiTestBase
     private static Task<HttpResponseMessage> LookAsync(Place place, EmployeeResponse employee, PositionLevel level)
     {
         return place.Heba.GetAsync($"{Url}/{employee.EmployeeId}/position-change?jobTitleId={place.Titles[level]}");
-    }
-
-    private static async Task<string?> ManagerOfAsync(Place place, EmployeeResponse employee)
-    {
-        return (await ReadDataAsync<EmployeeResponse>(await place.Heba.GetAsync($"{Url}/{employee.EmployeeId}"))).ManagerName;
-    }
-
-    // Until HR-05 is written, the tests let somebody leave directly in the database.
-    private async Task LeaveAsync(EmployeeResponse employee)
-    {
-        await using var context = Api.CreateContext();
-        await context.Employees.Where(e => e.EmployeeId == employee.EmployeeId).ExecuteUpdateAsync(update => update.SetProperty(e => e.IsActive, false));
-    }
-
-    // Every row of HR_DEPARTMENT_ROLE of the department: "Ahmed Manager now", "Sara Supervisor before".
-    private async Task<List<string>> LeadsAsync(Place place)
-    {
-        await using var context = Api.CreateContext();
-        var roles = await context.DepartmentRoles.Include(r => r.Employee).Where(r => r.DepartmentId == place.DepartmentId).OrderBy(r => r.DepartmentRoleId).ToListAsync();
-        return roles.Select(r => $"{r.Employee.NameEn} {(r.IsManager ? "Manager" : "Supervisor")} {(r.ValidTo is null ? "now" : "before")}").ToList();
-    }
-
-    private async Task<HttpClient> SignInAsEmployeeAsync(EmployeeResponse employee)
-    {
-        var login = await CreateLoginAsync(roles: AppRole.Employee);
-        await using (var context = Api.CreateContext())
-            await context.Employees.Where(e => e.EmployeeId == employee.EmployeeId).ExecuteUpdateAsync(update => update.SetProperty(e => e.UserId, login.Id));
-        return await SignInAsync(login);
-    }
-
-    private static async Task<List<NotificationResponse>> BellAsync(HttpClient device)
-    {
-        return (await ReadDataAsync<PagedResult<NotificationResponse>>(await device.GetAsync("api/v1/me/notifications?pageSize=100"))).Items;
     }
     #endregion
 
@@ -334,6 +272,22 @@ public class ChangePositionTests : ApiTestBase
 
         // Yasser was the manager of Adham already, so there is nothing new for him.
         Assert.Equal(before, (await BellAsync(yasser)).Count);
+    }
+
+    [Fact]   // row 51: the owner is not the manager of a department, so this is another path than Yasser below
+    public async Task Owner_Should_BeTold_When_ANewManagerReportsToThem()
+    {
+        var place = await NewPlaceAsync();
+        var nabil = await SignInAsEmployeeAsync(place.Nabil);
+        var yasser = await AddAsync(place, PositionLevel.Manager, "Yasser");
+        var sara = await AddAsync(place, PositionLevel.Supervisor, "Sara");
+        var adham = await AddAsync(place, PositionLevel.Employee, "Adham");
+        await LeaveAsync(yasser);
+
+        await ReadDataAsync<ChangePositionResponse>(await PutAsync(place, sara, PositionLevel.Manager));
+
+        Assert.Contains("Sara", Assert.Single(await BellAsync(nabil), n => n.Title == "Somebody new reports to you").Body);
+        Assert.Equal("Sara", await ManagerOfAsync(place, adham));
     }
 
     [Fact]   // row 51

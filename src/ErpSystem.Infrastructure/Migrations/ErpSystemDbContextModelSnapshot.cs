@@ -878,6 +878,51 @@ namespace ErpSystem.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.EmployeeExit", b =>
+                {
+                    b.Property<int>("EmployeeExitId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmployeeExitId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("LeftOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ReturnedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("EmployeeExitId");
+
+                    b.HasIndex(new[] { "EmployeeId" }, "IX_HR_EMPLOYEE_EXIT_EmployeeId");
+
+                    b.HasIndex(new[] { "EmployeeId" }, "UX_HR_EMPLOYEE_EXIT_OneOpen")
+                        .IsUnique()
+                        .HasFilter("[ReturnedOn] IS NULL");
+
+                    b.ToTable("HR_EMPLOYEE_EXIT", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HR_EMPLOYEE_EXIT_Dates", "[ReturnedOn] IS NULL OR [ReturnedOn] >= [LeftOn]");
+                        });
+                });
+
             modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.JobTitle", b =>
                 {
                     b.Property<int>("JobTitleId")
@@ -3579,6 +3624,18 @@ namespace ErpSystem.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.EmployeeExit", b =>
+                {
+                    b.HasOne("ErpSystem.Domain.Models.Organisation.Employee", "Employee")
+                        .WithMany("Exits")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_HR_EMPLOYEE_EXIT_Employee");
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("ErpSystem.Domain.Models.SharedService.ServiceAgreement", b =>
                 {
                     b.HasOne("ErpSystem.Domain.Models.Sla.SlaCalendar", "Calendar")
@@ -4697,6 +4754,8 @@ namespace ErpSystem.Infrastructure.Migrations
                     b.Navigation("DepartmentRoles");
 
                     b.Navigation("DirectReports");
+
+                    b.Navigation("Exits");
                 });
 
             modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.JobTitle", b =>

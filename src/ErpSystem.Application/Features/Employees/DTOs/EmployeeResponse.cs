@@ -24,4 +24,5 @@ public class EmployeeResponse
 
     public bool HasLogin { get; set; }
     public bool IsActive { get; set; }
+    public DateOnly? LeftOn { get; set; }   // the last working day. Null for everybody who works here now
 }

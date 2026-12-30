@@ -20,22 +20,11 @@ public class ChangePositionCommand : IRequest<ChangePositionResponse>
     public List<ReportChoice> Reports { get; set; } = [];   // only for those with more than one possible manager
 }
 
-// "Ali reports to Omar from now on"
-public class ReportChoice
-{
-    public int EmployeeId { get; set; }
-    public int ManagerEmployeeId { get; set; }
-}
-
 public class ChangePositionCommandValidator : AbstractValidator<ChangePositionCommand>
 {
     public ChangePositionCommandValidator()
     {
         RuleFor(x => x.JobTitleId).GreaterThan(0).WithMessage("Choose the job title.");
-        RuleFor(x => x.Reports)
-            .Cascade(CascadeMode.Stop)
-            .NotNull().WithMessage("Send an empty list when nobody has to be chosen.")
-            .Must(reports => reports.All(r => r is not null)).WithMessage("One of the choices is empty.")
-            .Must(reports => reports.Select(r => r.EmployeeId).Distinct().Count() == reports.Count).WithMessage("The same person is in the list twice.");
+        RuleFor(x => x.Reports).MustBeValidReports();
     }
 }

@@ -8,5 +8,6 @@ public static class NotificationTypes
     public const string PositionChanged = "POSITION_CHANGED";   // to the person who has a new job title
     public const string NewReport = "NEW_REPORT";       // to a manager: somebody reports to you now
     public const string ManagerChanged = "MANAGER_CHANGED";     // to an employee: you report to somebody else now
+    public const string LoginStillDisabled = "LOGIN_STILL_DISABLED";   // to the admins: somebody came back
     public const string Welcome = "WELCOME";            // to the new employee
 }

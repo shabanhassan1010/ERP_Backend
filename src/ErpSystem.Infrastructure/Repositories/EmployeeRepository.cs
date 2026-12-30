@@ -47,7 +47,8 @@ public class EmployeeRepository : IEmployeeRepository
         ManagerEmployeeId = e.ManagerEmployeeId,
         ManagerName = e.Manager == null ? null : e.Manager.NameEn,
         HasLogin = e.UserId != null,
-        IsActive = e.IsActive
+        IsActive = e.IsActive,
+        LeftOn = e.Exits.Where(x => x.ReturnedOn == null).Select(x => (DateOnly?)x.LeftOn).FirstOrDefault()
     };
 
     public async Task<PagedResult<EmployeeResponse>> GetPageAsync(PagedQuery query, int? companyId, int? departmentId, bool? hasLogin, CancellationToken cancellationToken)
@@ -156,7 +157,29 @@ public class EmployeeRepository : IEmployeeRepository
     }
     #endregion
 
+    #region Leaving and coming back
+    public async Task<EmployeeExit?> FindOpenExitAsync(int employeeId, CancellationToken cancellationToken)
+    {
+        return await _context.EmployeeExits.FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ReturnedOn == null, cancellationToken);
+    }
+
+    public async Task<DateOnly?> GetLastReturnAsync(int employeeId, CancellationToken cancellationToken)
+    {
+        return await _context.EmployeeExits.Where(x => x.EmployeeId == employeeId).MaxAsync(x => x.ReturnedOn, cancellationToken);
+    }
+
+    public void AddExit(EmployeeExit exit)
+    {
+        _context.EmployeeExits.Add(exit);
+    }
+    #endregion
+
     #region Login
+    public async Task<Guid?> GetLoginIdAsync(int employeeId, CancellationToken cancellationToken)
+    {
+        return await _context.Employees.Where(e => e.EmployeeId == employeeId).Select(e => e.UserId).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<bool> TryLinkLoginAsync(int employeeId, Guid userId, CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;

@@ -30,6 +30,14 @@ public interface IEmployeeRepository
     // Everybody who reports to this person, also those who left the company.
     Task<List<Employee>> FindReportsAsync(int managerEmployeeId, CancellationToken cancellationToken);
 
+    // The row of HR_EMPLOYEE_EXIT that has no return date yet. null = this person did not leave.
+    Task<EmployeeExit?> FindOpenExitAsync(int employeeId, CancellationToken cancellationToken);
+    Task<DateOnly?> GetLastReturnAsync(int employeeId, CancellationToken cancellationToken);   // null = this person never came back
+    void AddExit(EmployeeExit exit);
+
+    // From the database now, not from the employee we read before: an admin may have linked a login in between.
+    Task<Guid?> GetLoginIdAsync(int employeeId, CancellationToken cancellationToken);
+
     // Writes the login in the employee, only if the employee is active and has no login. false = nothing was written.
     Task<bool> TryLinkLoginAsync(int employeeId, Guid userId, CancellationToken cancellationToken);
 
