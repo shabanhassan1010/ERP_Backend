@@ -17,12 +17,17 @@ public interface IEmployeeRepository
     Task<List<PossibleManagerResponse>> GetActiveInDepartmentAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);
     Task<PossibleManagerResponse?> GetActiveOwnerAsync(int companyId, CancellationToken cancellationToken);
 
+    Task<int?> GetFirstActiveIdAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);   // null = nobody
+
     // To change
     Task<Employee?> FindAsync(int id, CancellationToken cancellationToken);
     void Add(Employee employee);
 
     // The people of the department who report to somebody higher, only because this position was empty.
     Task<List<Employee>> FindWaitingForAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);
+
+    // Everybody who reports to this person, also those who left the company.
+    Task<List<Employee>> FindReportsAsync(int managerEmployeeId, CancellationToken cancellationToken);
 
     // Writes the login in the employee, only if the employee is active and has no login. false = nothing was written.
     Task<bool> TryLinkLoginAsync(int employeeId, Guid userId, CancellationToken cancellationToken);

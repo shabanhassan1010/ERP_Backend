@@ -100,6 +100,15 @@ public class EmployeeRepository : IEmployeeRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<int?> GetFirstActiveIdAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken)
+    {
+        return await _context.Employees
+            .Where(e => e.DepartmentId == departmentId && e.PositionLevel == level && e.IsActive)
+            .OrderBy(e => e.EmployeeId)
+            .Select(e => (int?)e.EmployeeId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<PossibleManagerResponse?> GetActiveOwnerAsync(int companyId, CancellationToken cancellationToken)
     {
         return await _context.Employees
@@ -110,6 +119,14 @@ public class EmployeeRepository : IEmployeeRepository
     #endregion
 
     #region To change
+    public async Task<List<Employee>> FindReportsAsync(int managerEmployeeId, CancellationToken cancellationToken)
+    {
+        return await _context.Employees
+            .Where(e => e.ManagerEmployeeId == managerEmployeeId)
+            .OrderBy(e => e.NameEn).ThenBy(e => e.EmployeeId)
+            .ToListAsync(cancellationToken);
+    }
+
     // Not AsNoTracking: EF Core must see what we change, to save it.
     public async Task<Employee?> FindAsync(int id, CancellationToken cancellationToken)
     {

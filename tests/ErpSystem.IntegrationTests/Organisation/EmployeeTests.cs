@@ -166,9 +166,8 @@ public class EmployeeTests : ApiTestBase
         Assert.Equal(["Nada"], sara.MovedEmployees.Select(e => e.NameEn));
         Assert.Equal("Sara", (await GetAsync(place, nada.Employee)).ManagerName);
 
-        // A second manager or supervisor takes nobody away from the first.
+        // A second supervisor takes nobody away from the first.
         Assert.Empty((await AddAsync(place, PositionLevel.Supervisor, "Omar", ahmed.Employee.EmployeeId)).MovedEmployees);
-        Assert.Empty((await AddAsync(place, PositionLevel.Manager, "Laila")).MovedEmployees);
         Assert.Equal("Sara", (await GetAsync(place, nada.Employee)).ManagerName);
 
         // Only the first manager and the first supervisor get the role of the department.

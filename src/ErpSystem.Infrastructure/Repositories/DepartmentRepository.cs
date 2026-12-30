@@ -94,11 +94,28 @@ public class DepartmentRepository : IDepartmentRepository
                 _context.WorkDomains.Count(w => w.OwnerDepartmentId == id && w.IsActive)))
             .FirstAsync(cancellationToken);
     }
+    #endregion
 
-    public async Task<bool> HasCurrentRoleAsync(int id, PositionLevel level, CancellationToken cancellationToken)
+    #region Who leads the department
+    public async Task<List<DepartmentRole>> FindCurrentRolesAsync(int id, PositionLevel level, CancellationToken cancellationToken)
     {
-        return await _context.DepartmentRoles.AnyAsync(r => r.DepartmentId == id && r.ValidTo == null
-            && (level == PositionLevel.Manager ? r.IsManager : r.IsSupervisor), cancellationToken);
+        return await _context.DepartmentRoles
+            .Include(r => r.Employee)
+            .Where(r => r.DepartmentId == id && r.ValidTo == null && (level == PositionLevel.Manager ? r.IsManager : r.IsSupervisor))
+            .ToListAsync(cancellationToken);
+    }
+
+    public void AddRole(DepartmentRole role)
+    {
+        _context.DepartmentRoles.Add(role);
+    }
+
+    public async Task LockAsync(int id, CancellationToken cancellationToken)
+    {
+        // Changes nothing, but SQL Server keeps the row locked until the transaction ends. A new employee locks the same row.
+        await _context.Departments
+            .Where(d => d.DepartmentId == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(d => d.LastEmployeeNumber, d => d.LastEmployeeNumber), cancellationToken);
     }
     #endregion
 

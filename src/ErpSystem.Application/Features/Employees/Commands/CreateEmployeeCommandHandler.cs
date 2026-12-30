@@ -18,14 +18,14 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
     private readonly IUnitOfWork _unitOfWork;
     private readonly ReportingLine _reportingLine;
     private readonly Notifier _notifier;
-    private readonly TimeProvider _timeProvider;
+    private readonly DepartmentLeads _departmentLeads;
 
-    public CreateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, Notifier notifier, TimeProvider timeProvider)
+    public CreateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, Notifier notifier, DepartmentLeads departmentLeads)
     {
         _unitOfWork = unitOfWork;
         _reportingLine = reportingLine;
         _notifier = notifier;
-        _timeProvider = timeProvider;
+        _departmentLeads = departmentLeads;
     }
     #endregion
 
@@ -51,6 +51,8 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
         {
             // The code comes first, because taking the number also locks the department. So who can be the manager can't change under us.
             employee.EmployeeCode = await MakeCodeAsync(department, cancellationToken);
+            if (level == PositionLevel.Manager)
+                await _departmentLeads.CheckManagerPlaceIsFreeAsync(department.DepartmentId, cancellationToken);
 
             var manager = await _reportingLine.ChooseAsync(department.CompanyId, department.DepartmentId, level, request.ManagerEmployeeId, cancellationToken);
 
@@ -67,14 +69,12 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
             _unitOfWork.Employees.Add(employee);
 
             if (level is PositionLevel.Manager or PositionLevel.Supervisor)
-            {
-                await GiveRoleIfFreeAsync(employee, cancellationToken);
                 moved = await MoveWaitingPeopleAsync(employee, cancellationToken);
-            }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            // After the save, because the message needs the id of the employee.
+            // After the save, because both need the id of the employee.
+            await _departmentLeads.UpdateAsync(department.DepartmentId, cancellationToken);
             await _notifier.EmployeeAddedAsync(employee, department.NameEn, jobTitle.NameEn, cancellationToken);
         }, cancellationToken);
 
@@ -100,21 +100,6 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
             if (!await _unitOfWork.Employees.CodeExistsAsync(code, cancellationToken))
                 return code;
         }
-    }
-
-    // The first manager or supervisor of a department also gets its row in HR_DEPARTMENT_ROLE.
-    private async Task GiveRoleIfFreeAsync(Employee employee, CancellationToken cancellationToken)
-    {
-        if (await _unitOfWork.Departments.HasCurrentRoleAsync(employee.DepartmentId, employee.PositionLevel, cancellationToken))
-            return;
-
-        employee.DepartmentRoles.Add(new DepartmentRole
-        {
-            DepartmentId = employee.DepartmentId,
-            IsManager = employee.PositionLevel == PositionLevel.Manager,
-            IsSupervisor = employee.PositionLevel == PositionLevel.Supervisor,
-            ValidFrom = _timeProvider.GetUtcNow().UtcDateTime
-        });
     }
 
     // Example: Nada is under the owner, because IT had no supervisor. Now its supervisor comes, so Nada moves to them.

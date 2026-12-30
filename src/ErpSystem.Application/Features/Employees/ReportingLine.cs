@@ -19,8 +19,10 @@ public class ReportingLine
         _unitOfWork = unitOfWork;
     }
 
+    // after = the person who is getting another position. The answer is then as if that change were saved already.
     // Example: a Support engineer (Employee). We look for supervisors of the department. None? Its managers. None? The owner of the company.
-    public async Task<List<PossibleManagerResponse>> GetPossibleManagersAsync(int companyId, int departmentId, PositionLevel level, CancellationToken cancellationToken)
+    public async Task<List<PossibleManagerResponse>> GetPossibleManagersAsync(int companyId, int departmentId, PositionLevel level, CancellationToken cancellationToken,
+                                                                               PossibleManagerResponse? after = null)
     {
         if (level == PositionLevel.Owner)
             return [];   // the owner reports to nobody
@@ -28,6 +30,12 @@ public class ReportingLine
         for (var above = level - 1; above > PositionLevel.Owner; above--)
         {
             var people = await _unitOfWork.Employees.GetActiveInDepartmentAsync(departmentId, above, cancellationToken);
+            if (after is not null)
+            {
+                people.RemoveAll(p => p.EmployeeId == after.EmployeeId);   // not in the old position any more
+                if (after.PositionLevel == above)
+                    people.Add(after);
+            }
             if (people.Count > 0)
                 return people;
         }
@@ -40,8 +48,11 @@ public class ReportingLine
     // chosenId = the choice of HR. Empty is fine when only one person fits: that person is taken.
     public async Task<PossibleManagerResponse?> ChooseAsync(int companyId, int departmentId, PositionLevel level, int? chosenId, CancellationToken cancellationToken)
     {
-        var people = await GetPossibleManagersAsync(companyId, departmentId, level, cancellationToken);
+        return Choose(await GetPossibleManagersAsync(companyId, departmentId, level, cancellationToken), chosenId);
+    }
 
+    public static PossibleManagerResponse? Choose(List<PossibleManagerResponse> people, int? chosenId)
+    {
         if (chosenId is not null)
             return people.Find(p => p.EmployeeId == chosenId)
                 ?? throw new BusinessException("This employee can't report to the chosen person. Choose from the list.");

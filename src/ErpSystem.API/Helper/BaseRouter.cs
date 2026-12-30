@@ -73,6 +73,8 @@ public static class BaseRouter
     {
         public const string Base = Rule + "/employees";
         public const string Id = Base + "/{id:int}";
+        public const string PositionChange = Id + "/position-change";
+        public const string Position = Id + "/position";
         public const string PossibleManagers = Base + "/possible-managers";
     }
 }
