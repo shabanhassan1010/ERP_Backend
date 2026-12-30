@@ -1,6 +1,5 @@
 #region
 using ErpSystem.Application.Common;
-using ErpSystem.Application.Features.Departments.DTOs;
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Notifications;
 using ErpSystem.Application.Interfaces;
@@ -19,13 +18,16 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
     private readonly ReportingLine _reportingLine;
     private readonly Notifier _notifier;
     private readonly DepartmentLeads _departmentLeads;
+    private readonly EmployeeCodeMaker _codeMaker;
 
-    public CreateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, Notifier notifier, DepartmentLeads departmentLeads)
+    public CreateEmployeeCommandHandler(IUnitOfWork unitOfWork, ReportingLine reportingLine, Notifier notifier,
+                                        DepartmentLeads departmentLeads, EmployeeCodeMaker codeMaker)
     {
         _unitOfWork = unitOfWork;
         _reportingLine = reportingLine;
         _notifier = notifier;
         _departmentLeads = departmentLeads;
+        _codeMaker = codeMaker;
     }
     #endregion
 
@@ -50,7 +52,7 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             // The code comes first, because taking the number also locks the department. So who can be the manager can't change under us.
-            employee.EmployeeCode = await MakeCodeAsync(department, cancellationToken);
+            employee.EmployeeCode = await _codeMaker.MakeAsync(department, cancellationToken);
             if (level == PositionLevel.Manager)
                 await _departmentLeads.CheckManagerPlaceIsFreeAsync(department.DepartmentId, cancellationToken);
 
@@ -86,22 +88,6 @@ public class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeComman
     }
 
     #region Private Methods
-    // HO + IT + 1 = HO-IT-001. After 999 comes 1000.
-    private async Task<string> MakeCodeAsync(DepartmentResponse department, CancellationToken cancellationToken)
-    {
-        var company = (await _unitOfWork.Companies.GetAsync(department.CompanyId, cancellationToken))!;
-
-        while (true)
-        {
-            var number = await _unitOfWork.Departments.TakeNextEmployeeNumberAsync(department.DepartmentId, cancellationToken);
-            var code = $"{company.Code}-{department.Code}-{number:D3}";
-
-            // Almost always free. It is taken only when another department had the same code before, so we go on to the next number.
-            if (!await _unitOfWork.Employees.CodeExistsAsync(code, cancellationToken))
-                return code;
-        }
-    }
-
     // Example: Nada is under the owner, because IT had no supervisor. Now its supervisor comes, so Nada moves to them.
     private async Task<List<Employee>> MoveWaitingPeopleAsync(Employee newManager, CancellationToken cancellationToken)
     {

@@ -64,6 +64,20 @@ public class Notifier
         await ManagerChangedAsync(moved, cancellationToken);
     }
 
+    // Adham moved from HR to IT. He hears it, his new manager hears it, and so does everybody who has another manager now.
+    public async Task TransferredAsync(Employee employee, string departmentName, string jobTitleName, PossibleManagerResponse manager,
+                                       List<Employee> moved, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employee.EmployeeId, manager.EmployeeId], cancellationToken);
+        List<Guid> LoginOf(int employeeId) => logins.TryGetValue(employeeId, out var userId) ? [userId] : [];
+
+        await SendAsync(NotificationTypes.Transferred, LoginOf(employee.EmployeeId), "You work in another department now",
+            $"{departmentName}, {jobTitleName}. Your new code is {employee.EmployeeCode}, and you report to {manager.NameEn}.", PageKeys.Profile, null, cancellationToken);
+        await SendAsync(NotificationTypes.NewReport, LoginOf(manager.EmployeeId), "Somebody new reports to you",
+            $"{employee.NameEn} ({employee.EmployeeCode}), {jobTitleName}", null, employee.EmployeeId, cancellationToken);
+        await ManagerChangedAsync(moved, cancellationToken);
+    }
+
     // Everybody in the list reports to somebody else now. Call it after the save.
     public async Task ManagerChangedAsync(List<Employee> moved, CancellationToken cancellationToken)
     {

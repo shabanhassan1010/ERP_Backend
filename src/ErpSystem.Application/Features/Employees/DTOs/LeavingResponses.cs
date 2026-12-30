@@ -20,7 +20,7 @@ public class ReturningResponse
     public List<MovedEmployeeResponse> WaitingEmployees { get; set; } = [];
 }
 
-// After leaving, and after coming back.
+// After leaving, coming back, or moving to another department.
 public class EmployeeStatusResponse
 {
     public EmployeeResponse Employee { get; set; } = null!;

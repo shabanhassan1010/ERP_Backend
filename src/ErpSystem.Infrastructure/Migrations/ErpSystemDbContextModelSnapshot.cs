@@ -923,6 +923,63 @@ namespace ErpSystem.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.EmployeeTransfer", b =>
+                {
+                    b.Property<int>("EmployeeTransferId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmployeeTransferId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FromDepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OldEmployeeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("ToDepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("TransferredOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("EmployeeTransferId");
+
+                    b.HasIndex("FromDepartmentId");
+
+                    b.HasIndex("ToDepartmentId");
+
+                    b.HasIndex(new[] { "EmployeeId" }, "IX_HR_EMPLOYEE_TRANSFER_EmployeeId");
+
+                    b.HasIndex(new[] { "OldEmployeeCode" }, "UQ_HR_EMPLOYEE_TRANSFER_OldEmployeeCode")
+                        .IsUnique();
+
+                    b.ToTable("HR_EMPLOYEE_TRANSFER", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HR_EMPLOYEE_TRANSFER_Departments", "[FromDepartmentId] <> [ToDepartmentId]");
+                        });
+                });
+
             modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.JobTitle", b =>
                 {
                     b.Property<int>("JobTitleId")
@@ -3636,6 +3693,36 @@ namespace ErpSystem.Infrastructure.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.EmployeeTransfer", b =>
+                {
+                    b.HasOne("ErpSystem.Domain.Models.Organisation.Employee", "Employee")
+                        .WithMany("Transfers")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_HR_EMPLOYEE_TRANSFER_Employee");
+
+                    b.HasOne("ErpSystem.Domain.Models.Organisation.Department", "FromDepartment")
+                        .WithMany()
+                        .HasForeignKey("FromDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_HR_EMPLOYEE_TRANSFER_FromDepartment");
+
+                    b.HasOne("ErpSystem.Domain.Models.Organisation.Department", "ToDepartment")
+                        .WithMany()
+                        .HasForeignKey("ToDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_HR_EMPLOYEE_TRANSFER_ToDepartment");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("FromDepartment");
+
+                    b.Navigation("ToDepartment");
+                });
+
             modelBuilder.Entity("ErpSystem.Domain.Models.SharedService.ServiceAgreement", b =>
                 {
                     b.HasOne("ErpSystem.Domain.Models.Sla.SlaCalendar", "Calendar")
@@ -4756,6 +4843,8 @@ namespace ErpSystem.Infrastructure.Migrations
                     b.Navigation("DirectReports");
 
                     b.Navigation("Exits");
+
+                    b.Navigation("Transfers");
                 });
 
             modelBuilder.Entity("ErpSystem.Domain.Models.Organisation.JobTitle", b =>

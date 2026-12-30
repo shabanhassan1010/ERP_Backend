@@ -7,6 +7,7 @@ using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Employees.Leaving;
 using ErpSystem.Application.Features.Employees.Queries;
 using ErpSystem.Application.Features.Employees.Returning;
+using ErpSystem.Application.Features.Employees.Transfer;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -106,6 +107,35 @@ public class EmployeesController : ControllerBase
         command.EmployeeId = id;
         var changed = await _sender.Send(command, cancellationToken);
         return Ok(new ApiResponse<ChangePositionResponse> { Data = changed, Success = true, Message = "Position changed." });
+    }
+    #endregion
+
+    #region Moving to another department
+    // Transfer, step 1: who can this person report to there, and who stays behind? Nothing is saved.
+    [HttpGet(BaseRouter.EmployeeRouter.Transfer)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<PositionChangeResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<PositionChangeResponse>>> GetTransfer(int id, [FromQuery] int departmentId, [FromQuery] int jobTitleId, CancellationToken cancellationToken)
+    {
+        var query = new GetTransferQuery { EmployeeId = id, DepartmentId = departmentId, JobTitleId = jobTitleId };
+        return Ok(new ApiResponse<PositionChangeResponse> { Data = await _sender.Send(query, cancellationToken), Success = true });
+    }
+
+    // Transfer, step 2: save it. The person gets a new code, and the old one still finds them.
+    [HttpPost(BaseRouter.EmployeeRouter.Transfer)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<EmployeeStatusResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<EmployeeStatusResponse>>> Transfer(int id, [FromBody] TransferEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        command.EmployeeId = id;
+        var data = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<EmployeeStatusResponse> { Data = data, Success = true, Message = "Employee moved." });
     }
     #endregion
 

@@ -4,6 +4,7 @@ using ErpSystem.Application.Behaviors;
 using ErpSystem.Application.Features.Auth;
 using ErpSystem.Application.Features.Employees;
 using ErpSystem.Application.Features.Employees.ChangePosition;
+using ErpSystem.Application.Features.Employees.Transfer;
 using ErpSystem.Application.Features.Notifications;
 using ErpSystem.Application.Features.Users;
 using ErpSystem.Application.Interfaces;
@@ -30,7 +31,10 @@ public static class ModuleApplicationDependencies
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<ReportingLine>();
         services.AddScoped<DepartmentLeads>();
+        services.AddScoped<EmployeeLocker>();
+        services.AddScoped<EmployeeCodeMaker>();
         services.AddScoped<PositionChangePlanner>();
+        services.AddScoped<TransferPlanner>();
         services.AddScoped<LoginCreator>();
         services.AddScoped<EmployeeLink>();
         services.AddScoped<LastAdminRule>();
