@@ -111,7 +111,7 @@ public class ReturningCommandHandler :
         if (employee.IsActive)
             throw new BusinessException("This employee is active already.");
         if (employee.PositionLevel == PositionLevel.Owner)
-            throw new BusinessException("The owner of a company can't be changed here.");
+            throw new BusinessException("This person was the owner of the company. Somebody else is the owner now, so they can't come back in this position.");
 
         var department = await _unitOfWork.Departments.GetAsync(employee.DepartmentId, cancellationToken);
         if (department is null || !department.IsActive)

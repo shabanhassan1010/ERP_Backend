@@ -106,7 +106,7 @@ public class LeavingCommandHandler :
         if (!employee.IsActive)
             throw new BusinessException("This employee is not active already.");
         if (employee.PositionLevel == PositionLevel.Owner)
-            throw new BusinessException("The owner of a company can't leave from here. The company needs another owner first.");
+            throw new BusinessException("The owner of a company can't leave from here. Open the company and choose \"Change owner\".");
         if (employee.UserId == _currentUser.UserId)
             throw new BusinessException("You can't deactivate yourself. Somebody else in HR does it.");
     }

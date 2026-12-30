@@ -78,6 +78,15 @@ public class Notifier
         await ManagerChangedAsync(moved, cancellationToken);
     }
 
+    // Yasser is the owner of Ak-Group now. He hears it, and so does everybody who has another manager now. The login of the old owner is closed.
+    public async Task OwnerChangedAsync(Employee owner, string companyName, List<Employee> moved, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([owner.EmployeeId], cancellationToken);
+        await SendAsync(NotificationTypes.CompanyOwner, logins.Values.ToList(), $"You are the owner of {companyName} now",
+            $"Your code is {owner.EmployeeCode}. The dashboard shows the whole company.", PageKeys.Dashboard, null, cancellationToken);
+        await ManagerChangedAsync(moved, cancellationToken);
+    }
+
     // Everybody in the list reports to somebody else now. Call it after the save.
     public async Task ManagerChangedAsync(List<Employee> moved, CancellationToken cancellationToken)
     {

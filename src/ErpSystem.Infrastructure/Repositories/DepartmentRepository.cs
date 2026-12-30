@@ -117,6 +117,14 @@ public class DepartmentRepository : IDepartmentRepository
             .Where(d => d.DepartmentId == id)
             .ExecuteUpdateAsync(update => update.SetProperty(d => d.LastEmployeeNumber, d => d.LastEmployeeNumber), cancellationToken);
     }
+
+    public async Task LockAllAsync(int companyId, CancellationToken cancellationToken)
+    {
+        // The smaller id first, as in a transfer. So the two never wait for each other forever.
+        var ids = await _context.Departments.Where(d => d.CompanyId == companyId).OrderBy(d => d.DepartmentId).Select(d => d.DepartmentId).ToListAsync(cancellationToken);
+        foreach (var id in ids)
+            await LockAsync(id, cancellationToken);
+    }
     #endregion
 
     #region Employee number

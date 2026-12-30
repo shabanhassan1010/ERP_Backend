@@ -28,6 +28,9 @@ public interface IDepartmentRepository
     // Call it first inside a transaction that changes who leads the department or who reports to whom. The next one waits here.
     Task LockAsync(int id, CancellationToken cancellationToken);
 
+    // The same for every department of the company, for a new owner.
+    Task LockAllAsync(int companyId, CancellationToken cancellationToken);
+
     // Call it inside a transaction. Two people who add an employee at the same moment wait for each other here.
     Task<int> TakeNextEmployeeNumberAsync(int id, CancellationToken cancellationToken);
 }
