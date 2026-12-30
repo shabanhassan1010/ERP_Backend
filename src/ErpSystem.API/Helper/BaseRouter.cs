@@ -19,6 +19,7 @@ public static class BaseRouter
     {
         public const string Base = Rule + "/me";
         public const string Access = Base + "/access";
+        public const string Profile = Base + "/profile";
         public const string Notifications = Base + "/notifications";
         public const string UnreadCount = Notifications + "/unread-count";
         public const string ReadNotification = Notifications + "/{id:long}/read";

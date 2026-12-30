@@ -17,6 +17,7 @@ public interface IEmployeeRepository
     Task<List<PossibleManagerResponse>> GetActiveInDepartmentAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);
     Task<PossibleManagerResponse?> GetActiveOwnerAsync(int companyId, CancellationToken cancellationToken);
 
+    Task<PositionLevel?> GetPositionOfLoginAsync(Guid userId, CancellationToken cancellationToken);   // null = the login has no employee
     Task<int?> GetFirstActiveIdAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken);   // null = nobody
 
     // To change

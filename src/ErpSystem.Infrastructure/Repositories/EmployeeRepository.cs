@@ -100,6 +100,14 @@ public class EmployeeRepository : IEmployeeRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<PositionLevel?> GetPositionOfLoginAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.Employees
+            .Where(e => e.UserId == userId)
+            .Select(e => (PositionLevel?)e.PositionLevel)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<int?> GetFirstActiveIdAsync(int departmentId, PositionLevel level, CancellationToken cancellationToken)
     {
         return await _context.Employees
