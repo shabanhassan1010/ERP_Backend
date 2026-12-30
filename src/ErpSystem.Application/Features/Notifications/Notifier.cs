@@ -1,5 +1,6 @@
 #region
 using System.Text.Json;
+using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Me;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
@@ -43,6 +44,29 @@ public class Notifier
     public async Task LoginCreatedAsync(Guid userId, string employeeName, CancellationToken cancellationToken)
     {
         await SendAsync(NotificationTypes.Welcome, [userId], $"Welcome, {employeeName}", "Your login is ready. Messages for you appear here.", PageKeys.Profile, null, cancellationToken);
+    }
+
+    // Adham became a supervisor. He hears it, his new manager hears it, and so does everybody who has another manager now.
+    public async Task PositionChangedAsync(Employee employee, string jobTitleName, PossibleManagerResponse manager, bool managerIsNew,
+                                           List<Employee> moved, CancellationToken cancellationToken)
+    {
+        // People without a login, or with a disabled one, are not in the list. They are skipped.
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employee.EmployeeId, manager.EmployeeId, .. moved.Select(e => e.EmployeeId)], cancellationToken);
+        List<Guid> LoginOf(int employeeId) => logins.TryGetValue(employeeId, out var userId) ? [userId] : [];
+
+        await SendAsync(NotificationTypes.PositionChanged, LoginOf(employee.EmployeeId), "Your job title has changed",
+            $"You are now {jobTitleName}, and you report to {manager.NameEn}.", PageKeys.Profile, null, cancellationToken);
+
+        if (managerIsNew)
+            await SendAsync(NotificationTypes.NewReport, LoginOf(manager.EmployeeId), "Somebody new reports to you",
+                $"{employee.NameEn} ({employee.EmployeeCode}), {jobTitleName}", null, employee.EmployeeId, cancellationToken);
+
+        foreach (var person in moved)
+        {
+            var newManager = (await _unitOfWork.Employees.GetAsync(person.EmployeeId, cancellationToken))!.ManagerName;
+            await SendAsync(NotificationTypes.ManagerChanged, LoginOf(person.EmployeeId), "You have a new manager",
+                $"You report to {newManager} now.", PageKeys.Profile, null, cancellationToken);
+        }
     }
 
     #region Private Methods

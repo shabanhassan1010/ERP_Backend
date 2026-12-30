@@ -60,6 +60,9 @@ public interface IUserRepository
     // Everybody with this role, without the disabled logins.
     Task<List<Guid>> GetIdsInRoleAsync(AppRole role, CancellationToken cancellationToken);
 
+    // Employee id and user id, only for those with a login that is not disabled.
+    Task<Dictionary<int, Guid>> GetIdsOfEmployeesAsync(IReadOnlyCollection<int> employeeIds, CancellationToken cancellationToken);
+
     // The managers and supervisors of a department today, and the person that the new employee reports to. Those without a login are not in the list.
     Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken);
 

@@ -1,6 +1,7 @@
 #region
 using ErpSystem.API.Helper;
 using ErpSystem.Application.Common.Models;
+using ErpSystem.Application.Features.Employees.ChangePosition;
 using ErpSystem.Application.Features.Employees.Commands;
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Employees.Queries;
@@ -76,6 +77,33 @@ public class EmployeesController : ControllerBase
         command.Id = id;
         var employee = await _sender.Send(command, cancellationToken);
         return Ok(new ApiResponse<EmployeeResponse> { Data = employee, Success = true, Message = "Employee saved." });
+    }
+
+    // Promotion, step 1: what happens if this person gets this job title? Nothing is saved. HR only, because it is part of the change.
+    [HttpGet(BaseRouter.EmployeeRouter.PositionChange)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<PositionChangeResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<PositionChangeResponse>>> GetPositionChange(int id, [FromQuery] int jobTitleId, CancellationToken cancellationToken)
+    {
+        var change = await _sender.Send(new GetPositionChangeQuery(id, jobTitleId), cancellationToken);
+        return Ok(new ApiResponse<PositionChangeResponse> { Data = change, Success = true });
+    }
+
+    // Promotion, step 2: save it.
+    [HttpPut(BaseRouter.EmployeeRouter.Position)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<ChangePositionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<ChangePositionResponse>>> ChangePosition(int id, [FromBody] ChangePositionCommand command, CancellationToken cancellationToken)
+    {
+        command.EmployeeId = id;
+        var changed = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<ChangePositionResponse> { Data = changed, Success = true, Message = "Position changed." });
     }
     #endregion
 }

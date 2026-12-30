@@ -296,6 +296,15 @@ public class UserRepository : IUserRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<Dictionary<int, Guid>> GetIdsOfEmployeesAsync(IReadOnlyCollection<int> employeeIds, CancellationToken cancellationToken)
+    {
+        var disabledFrom = DisabledFrom();
+        return await _context.Users
+            .Where(u => u.LockoutEnd == null || u.LockoutEnd <= disabledFrom)
+            .Where(u => u.Employee!.IsActive && employeeIds.Contains(u.Employee.EmployeeId))
+            .ToDictionaryAsync(u => u.Employee!.EmployeeId, u => u.Id, cancellationToken);
+    }
+
     public async Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken)
     {
         var disabledFrom = DisabledFrom();

@@ -3,6 +3,7 @@ using ErpSystem.Application.Common;
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Exceptions;
+using ErpSystem.Domain.Models.Organisation;
 using MediatR;
 #endregion
 
@@ -23,17 +24,31 @@ public class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmployeeComman
 
     public async Task<EmployeeResponse> Handle(UpdateEmployeeCommand request, CancellationToken cancellationToken)
     {
-        var employee = await _unitOfWork.Employees.FindAsync(request.Id, cancellationToken)
+        var current = await _unitOfWork.Employees.GetAsync(request.Id, cancellationToken)
             ?? throw new NotFoundException("This employee does not exist.");
 
-        // 1. Another job title, but only in the same position. A promotion also changes who reports to whom, so it is its own story.
+        // The lock: nobody is promoted in this department while we choose a manager here.
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            await _unitOfWork.Departments.LockAsync(current.DepartmentId, cancellationToken);
+            await ChangeAsync((await _unitOfWork.Employees.FindAsync(request.Id, cancellationToken))!, request, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        return (await _unitOfWork.Employees.GetAsync(request.Id, cancellationToken))!;   // read again, for the names
+    }
+
+    #region Private Methods
+    private async Task ChangeAsync(Employee employee, UpdateEmployeeCommand request, CancellationToken cancellationToken)
+    {
+        // 1. Another job title, but only in the same position. A promotion also changes who reports to whom, so it has its own form (ChangePosition).
         if (request.JobTitleId != employee.JobTitleId)
         {
             var jobTitle = await _unitOfWork.JobTitles.FindAsync(request.JobTitleId, cancellationToken);
             if (jobTitle is null || !jobTitle.IsActive)
                 throw new BusinessException("The job title does not exist or is not active.");
             if (jobTitle.PositionLevel != employee.PositionLevel)
-                throw new BusinessException($"This job title is for the position {jobTitle.PositionLevel}. The employee is {employee.PositionLevel}, and the position can't change here.");
+                throw new BusinessException($"This job title is for the position {jobTitle.PositionLevel}. The employee is {employee.PositionLevel}, so use Change position.");
 
             employee.JobTitleId = jobTitle.JobTitleId;
         }
@@ -51,8 +66,6 @@ public class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmployeeComman
         employee.NameAr = request.NameAr.TrimToNull();
         employee.Email = request.Email.TrimToNull();
         employee.HireDate = request.HireDate;
-
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-        return (await _unitOfWork.Employees.GetAsync(employee.EmployeeId, cancellationToken))!;   // read again, for the names
     }
+    #endregion
 }
