@@ -5,8 +5,6 @@ using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Exceptions;
 using ErpSystem.Domain.Models.Organisation;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
 #endregion
 
@@ -41,14 +39,8 @@ public class ChangePositionCommandHandler :
         {
             NewPositionLevel = plan.JobTitle.PositionLevel,
             PossibleManagers = plan.PossibleManagers,
-            Reports = plan.Reports.Select(r => new ReportToMoveResponse
-            {
-                EmployeeId = r.Employee.EmployeeId,
-                EmployeeCode = r.Employee.EmployeeCode,
-                NameEn = r.Employee.NameEn,
-                PossibleManagers = r.PossibleManagers
-            }).ToList(),
-            WaitingEmployees = plan.Waiting.Select(ToMoved).ToList()
+            Reports = ReportMoves.ToResponse(plan.Reports),
+            WaitingEmployees = plan.Waiting.Select(ReportMoves.ToMoved).ToList()
         };
     }
 
@@ -69,7 +61,7 @@ public class ChangePositionCommandHandler :
             // 2. Every choice is checked before anything is written.
             var newManager = ReportingLine.Choose(plan.PossibleManagers, request.ManagerEmployeeId)!;   // never null: only an owner has no manager
             var oldManagerId = employee.ManagerEmployeeId;
-            var newManagers = ChooseForReports(plan, request.Reports);
+            var newManagers = ReportMoves.Choose(plan.Reports, request.Reports);
 
             // 3. The database refuses a new position while people are under the old one. So they wait under the owner for a moment.
             await ParkUnderTheOwnerAsync(employee.CompanyId, [.. plan.Reports.Select(r => r.Employee), .. plan.FormerReports], cancellationToken);
@@ -77,17 +69,17 @@ public class ChangePositionCommandHandler :
             // 4. The person. The code and the login role stay as they are.
             employee.JobTitleId = plan.JobTitle.JobTitleId;
             employee.PositionLevel = plan.JobTitle.PositionLevel;
-            SetManager(employee, newManager);
+            ReportMoves.SetManager(employee, newManager);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             // 5. The others.
             var self = new PossibleManagerResponse { EmployeeId = employee.EmployeeId, PositionLevel = employee.PositionLevel };
             foreach (var report in plan.Reports)
-                SetManager(report.Employee, newManagers[report.Employee.EmployeeId]);
+                ReportMoves.SetManager(report.Employee, newManagers[report.Employee.EmployeeId]);
             foreach (var person in plan.Waiting)
-                SetManager(person, self);
+                ReportMoves.SetManager(person, self);
             foreach (var person in plan.FormerReports.Where(p => p.PositionLevel > employee.PositionLevel))
-                SetManager(person, self);   // people who left keep their last manager when that is still possible
+                ReportMoves.SetManager(person, self);   // people who left keep their last manager when that is still possible
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             await _departmentLeads.UpdateAsync(departmentId, cancellationToken);
@@ -100,7 +92,7 @@ public class ChangePositionCommandHandler :
         return new ChangePositionResponse
         {
             Employee = (await _unitOfWork.Employees.GetAsync(request.EmployeeId, cancellationToken))!,
-            MovedEmployees = moved.Select(ToMoved).ToList()
+            MovedEmployees = moved.Select(ReportMoves.ToMoved).ToList()
         };
     }
 
@@ -111,26 +103,6 @@ public class ChangePositionCommandHandler :
             ?? throw new NotFoundException("This employee does not exist.");
     }
 
-    // The new manager of each person who was under the employee. One possible name is taken by itself; more names need the choice of HR.
-    private static Dictionary<int, PossibleManagerResponse> ChooseForReports(PositionChangePlan plan, List<ReportChoice> choices)
-    {
-        if (choices.Any(c => plan.Reports.All(r => r.Employee.EmployeeId != c.EmployeeId)))
-            throw new ConflictException("The people under this employee have changed. Open the form again.");
-
-        var result = new Dictionary<int, PossibleManagerResponse>();
-        List<ValidationFailure> missing = [];
-        foreach (var (report, possible) in plan.Reports)
-        {
-            var chosenId = choices.Find(c => c.EmployeeId == report.EmployeeId)?.ManagerEmployeeId;
-            if (chosenId is null && possible.Count > 1)
-                missing.Add(new ValidationFailure("Reports", $"Choose who {report.NameEn} reports to."));
-            else
-                result[report.EmployeeId] = ReportingLine.Choose(possible, chosenId)!;
-        }
-
-        return missing.Count == 0 ? result : throw new ValidationException(missing);
-    }
-
     private async Task ParkUnderTheOwnerAsync(int companyId, List<Employee> people, CancellationToken cancellationToken)
     {
         if (people.Count == 0)
@@ -139,19 +111,8 @@ public class ChangePositionCommandHandler :
         var owner = await _unitOfWork.Employees.GetActiveOwnerAsync(companyId, cancellationToken)
             ?? throw new BusinessException("Record the owner of this company first.");
         foreach (var person in people)
-            SetManager(person, owner);
+            ReportMoves.SetManager(person, owner);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-    }
-
-    private static void SetManager(Employee employee, PossibleManagerResponse manager)
-    {
-        employee.ManagerEmployeeId = manager.EmployeeId;
-        employee.ManagerLevel = manager.PositionLevel;
-    }
-
-    private static MovedEmployeeResponse ToMoved(Employee employee)
-    {
-        return new MovedEmployeeResponse { EmployeeId = employee.EmployeeId, EmployeeCode = employee.EmployeeCode, NameEn = employee.NameEn };
     }
     #endregion
 }

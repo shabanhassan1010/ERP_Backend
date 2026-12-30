@@ -51,7 +51,7 @@ public class Notifier
                                            List<Employee> moved, CancellationToken cancellationToken)
     {
         // People without a login, or with a disabled one, are not in the list. They are skipped.
-        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employee.EmployeeId, manager.EmployeeId, .. moved.Select(e => e.EmployeeId)], cancellationToken);
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employee.EmployeeId, manager.EmployeeId], cancellationToken);
         List<Guid> LoginOf(int employeeId) => logins.TryGetValue(employeeId, out var userId) ? [userId] : [];
 
         await SendAsync(NotificationTypes.PositionChanged, LoginOf(employee.EmployeeId), "Your job title has changed",
@@ -61,12 +61,35 @@ public class Notifier
             await SendAsync(NotificationTypes.NewReport, LoginOf(manager.EmployeeId), "Somebody new reports to you",
                 $"{employee.NameEn} ({employee.EmployeeCode}), {jobTitleName}", null, employee.EmployeeId, cancellationToken);
 
-        foreach (var person in moved)
+        await ManagerChangedAsync(moved, cancellationToken);
+    }
+
+    // Everybody in the list reports to somebody else now. Call it after the save.
+    public async Task ManagerChangedAsync(List<Employee> moved, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync(moved.Select(e => e.EmployeeId).ToList(), cancellationToken);
+        foreach (var person in moved.Where(p => logins.ContainsKey(p.EmployeeId)))
         {
             var newManager = (await _unitOfWork.Employees.GetAsync(person.EmployeeId, cancellationToken))!.ManagerName;
-            await SendAsync(NotificationTypes.ManagerChanged, LoginOf(person.EmployeeId), "You have a new manager",
+            await SendAsync(NotificationTypes.ManagerChanged, [logins[person.EmployeeId]], "You have a new manager",
                 $"You report to {newManager} now.", PageKeys.Profile, null, cancellationToken);
         }
+    }
+
+    // Adham is back. His manager hears it, and the admins hear that his login is still closed.
+    public async Task EmployeeReturnedAsync(Employee employee, string jobTitleName, PossibleManagerResponse manager, List<Employee> moved, CancellationToken cancellationToken)
+    {
+        var who = $"{employee.NameEn} ({employee.EmployeeCode}), {jobTitleName}";
+
+        var managerLogin = await _unitOfWork.Users.GetIdsOfEmployeesAsync([manager.EmployeeId], cancellationToken);
+        await SendAsync(NotificationTypes.NewReport, managerLogin.Values.ToList(), "Somebody new reports to you", who, null, employee.EmployeeId, cancellationToken);
+        await ManagerChangedAsync(moved, cancellationToken);
+
+        var admins = await _unitOfWork.Users.GetIdsInRoleAsync(AppRole.SystemAdmin, cancellationToken);
+        if (employee.UserId is null)
+            await SendAsync(NotificationTypes.NeedsLogin, admins, "An employee came back and needs a login", who, PageKeys.Users, employee.EmployeeId, cancellationToken);
+        else
+            await SendAsync(NotificationTypes.LoginStillDisabled, admins, "An employee came back", $"{who}. The login is still disabled.", PageKeys.Users, employee.EmployeeId, cancellationToken);
     }
 
     #region Private Methods

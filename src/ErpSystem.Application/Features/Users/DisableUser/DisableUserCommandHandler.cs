@@ -1,7 +1,6 @@
 #region
 using ErpSystem.Application.Features.Users.DTOs;
 using ErpSystem.Application.Interfaces;
-using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Exceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -15,16 +14,16 @@ public class DisableUserCommandHandler :
 {
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
-    private readonly LastAdminRule _lastAdminRule;
+    private readonly LoginCloser _loginCloser;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<DisableUserCommandHandler> _logger;
     #endregion
 
     #region Constructor
-    public DisableUserCommandHandler(IUnitOfWork unitOfWork, LastAdminRule lastAdminRule, ICurrentUser currentUser, ILogger<DisableUserCommandHandler> logger)
+    public DisableUserCommandHandler(IUnitOfWork unitOfWork, LoginCloser loginCloser, ICurrentUser currentUser, ILogger<DisableUserCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
-        _lastAdminRule = lastAdminRule;
+        _loginCloser = loginCloser;
         _currentUser = currentUser;
         _logger = logger;
     }
@@ -40,15 +39,7 @@ public class DisableUserCommandHandler :
         {
             await _unitOfWork.Users.WaitForOtherAdminChangesAsync(cancellationToken);
 
-            var user = await GetUserAsync(request.Id, cancellationToken);
-            if (user.Status == LoginStatus.Disabled)
-                return;
-            if (user.Roles.Contains(nameof(AppRole.SystemAdmin)))
-                await _lastAdminRule.CheckAnotherRemainsAsync(user.Id, cancellationToken);
-
-            await _unitOfWork.Users.DisableAsync(user.Id);
-            await _unitOfWork.Users.ChangeSecurityStampAsync(user.Id);    // the access tokens
-            await _unitOfWork.RefreshTokens.RevokeAllAsync(user.Id);      // the refresh tokens
+            await _loginCloser.CloseAsync((await GetUserAsync(request.Id, cancellationToken)).Id, cancellationToken);
         }, cancellationToken);
 
         _logger.LogInformation("Login {UserId} was disabled by login {AdminId}.", request.Id, _currentUser.UserId);
@@ -57,21 +48,26 @@ public class DisableUserCommandHandler :
 
     public async Task<UserResponse> Handle(EnableUserCommand request, CancellationToken cancellationToken)
     {
-        var user = await GetUserAsync(request.Id, cancellationToken);
-
-        // Somebody who left the company must not come back by a click.
-        if (user.EmployeeId is not null)
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            var employee = await _unitOfWork.Employees.GetAsync(user.EmployeeId.Value, cancellationToken);
-            if (employee is null || !employee.IsActive)
-                throw new BusinessException("This employee is not active any more, so the login stays disabled.");
-        }
+            // Leaving the company takes the same lock. So a login can't be opened at the moment its employee leaves.
+            await _unitOfWork.Users.WaitForOtherAdminChangesAsync(cancellationToken);
+            var user = await GetUserAsync(request.Id, cancellationToken);
 
-        // The password and the roles did not change, so the person signs in as before.
-        await _unitOfWork.Users.EnableAsync(user.Id);
+            // Somebody who left the company must not come back by a click.
+            if (user.EmployeeId is not null)
+            {
+                var employee = await _unitOfWork.Employees.GetAsync(user.EmployeeId.Value, cancellationToken);
+                if (employee is null || !employee.IsActive)
+                    throw new BusinessException("This employee is not active any more, so the login stays disabled.");
+            }
 
-        _logger.LogInformation("Login {UserId} was enabled by login {AdminId}.", user.Id, _currentUser.UserId);
-        return await GetUserAsync(user.Id, cancellationToken);
+            // The password and the roles did not change, so the person signs in as before.
+            await _unitOfWork.Users.EnableAsync(user.Id);
+        }, cancellationToken);
+
+        _logger.LogInformation("Login {UserId} was enabled by login {AdminId}.", request.Id, _currentUser.UserId);
+        return await GetUserAsync(request.Id, cancellationToken);
     }
 
     #region Private Methods

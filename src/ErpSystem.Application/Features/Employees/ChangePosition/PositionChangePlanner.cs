@@ -79,5 +79,3 @@ public class PositionChangePlan
     public List<Employee> FormerReports { get; } = [];   // left the company. Nobody is asked about them
     public List<Employee> Waiting { get; } = [];
 }
-
-public record ReportToMove(Employee Employee, List<PossibleManagerResponse> PossibleManagers);

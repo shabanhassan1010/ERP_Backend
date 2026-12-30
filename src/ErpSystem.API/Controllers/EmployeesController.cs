@@ -4,7 +4,9 @@ using ErpSystem.Application.Common.Models;
 using ErpSystem.Application.Features.Employees.ChangePosition;
 using ErpSystem.Application.Features.Employees.Commands;
 using ErpSystem.Application.Features.Employees.DTOs;
+using ErpSystem.Application.Features.Employees.Leaving;
 using ErpSystem.Application.Features.Employees.Queries;
+using ErpSystem.Application.Features.Employees.Returning;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -104,6 +106,61 @@ public class EmployeesController : ControllerBase
         command.EmployeeId = id;
         var changed = await _sender.Send(command, cancellationToken);
         return Ok(new ApiResponse<ChangePositionResponse> { Data = changed, Success = true, Message = "Position changed." });
+    }
+    #endregion
+
+    #region Leaving and coming back
+    // Leaving, step 1: who is under this person, and where can they go? Nothing is saved.
+    [HttpGet(BaseRouter.EmployeeRouter.Leaving)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<LeavingResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<LeavingResponse>>> GetLeaving(int id, CancellationToken cancellationToken)
+    {
+        var data = await _sender.Send(new GetLeavingQuery(id), cancellationToken);
+        return Ok(new ApiResponse<LeavingResponse> { Data = data, Success = true });
+    }
+
+    // Leaving, step 2: save it. The login is closed at the same moment.
+    [HttpPost(BaseRouter.EmployeeRouter.Deactivate)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<EmployeeStatusResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<EmployeeStatusResponse>>> Deactivate(int id, [FromBody] DeactivateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        command.EmployeeId = id;
+        var data = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<EmployeeStatusResponse> { Data = data, Success = true, Message = "Employee deactivated." });
+    }
+
+    // Coming back, step 1: who can this person report to? Nothing is saved.
+    [HttpGet(BaseRouter.EmployeeRouter.Returning)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<ReturningResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<ReturningResponse>>> GetReturning(int id, CancellationToken cancellationToken)
+    {
+        var data = await _sender.Send(new GetReturningQuery(id), cancellationToken);
+        return Ok(new ApiResponse<ReturningResponse> { Data = data, Success = true });
+    }
+
+    // Coming back, step 2: save it. The login stays disabled until the system admin opens it.
+    [HttpPost(BaseRouter.EmployeeRouter.Activate)]
+    [Authorize(Roles = Roles.HrAdmin)]
+    [ProducesResponseType(typeof(ApiResponse<EmployeeStatusResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<EmployeeStatusResponse>>> Activate(int id, [FromBody] ActivateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        command.EmployeeId = id;
+        var data = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<EmployeeStatusResponse> { Data = data, Success = true, Message = "Employee activated." });
     }
     #endregion
 }

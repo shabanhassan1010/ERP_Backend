@@ -20,9 +20,10 @@ public class ReportingLine
     }
 
     // after = the person who is getting another position. The answer is then as if that change were saved already.
+    // withoutId = the person who is leaving.
     // Example: a Support engineer (Employee). We look for supervisors of the department. None? Its managers. None? The owner of the company.
     public async Task<List<PossibleManagerResponse>> GetPossibleManagersAsync(int companyId, int departmentId, PositionLevel level, CancellationToken cancellationToken,
-                                                                               PossibleManagerResponse? after = null)
+                                                                               PossibleManagerResponse? after = null, int? withoutId = null)
     {
         if (level == PositionLevel.Owner)
             return [];   // the owner reports to nobody
@@ -30,6 +31,7 @@ public class ReportingLine
         for (var above = level - 1; above > PositionLevel.Owner; above--)
         {
             var people = await _unitOfWork.Employees.GetActiveInDepartmentAsync(departmentId, above, cancellationToken);
+            people.RemoveAll(p => p.EmployeeId == withoutId);
             if (after is not null)
             {
                 people.RemoveAll(p => p.EmployeeId == after.EmployeeId);   // not in the old position any more

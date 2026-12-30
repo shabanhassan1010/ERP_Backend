@@ -35,6 +35,7 @@ public class ErpSystemDbContext : IdentityDbContext<ApplicationUser, IdentityRol
     public DbSet<JobTitle> JobTitles { get; set; }
     public DbSet<Employee> Employees { get; set; }
     public DbSet<DepartmentRole> DepartmentRoles { get; set; }
+    public DbSet<EmployeeExit> EmployeeExits { get; set; }
     #endregion
 
     #region WorkDomains

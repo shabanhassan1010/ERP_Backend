@@ -34,6 +34,7 @@ public static class ModuleApplicationDependencies
         services.AddScoped<LoginCreator>();
         services.AddScoped<EmployeeLink>();
         services.AddScoped<LastAdminRule>();
+        services.AddScoped<LoginCloser>();
         services.AddScoped<Notifier>();
 
         return services;

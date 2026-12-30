@@ -38,5 +38,6 @@ public class Employee : AuditableEntity
     public Employee? Manager { get; set; }
     public ApplicationUser? User { get; set; }
     public ICollection<Employee> DirectReports { get; set; } = new List<Employee>();
+    public ICollection<EmployeeExit> Exits { get; set; } = new List<EmployeeExit>();
     public ICollection<DepartmentRole> DepartmentRoles { get; set; } = new List<DepartmentRole>();
 }

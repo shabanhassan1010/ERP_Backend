@@ -302,7 +302,8 @@ public class UserRepository : IUserRepository
         return await _context.Users
             .Where(u => u.LockoutEnd == null || u.LockoutEnd <= disabledFrom)
             .Where(u => u.Employee!.IsActive && employeeIds.Contains(u.Employee.EmployeeId))
-            .ToDictionaryAsync(u => u.Employee!.EmployeeId, u => u.Id, cancellationToken);
+            .Select(u => new { u.Employee!.EmployeeId, u.Id })   // in SQL. Without it EF Core reads the login only, and Employee is null
+            .ToDictionaryAsync(row => row.EmployeeId, row => row.Id, cancellationToken);
     }
 
     public async Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken)
