@@ -14,6 +14,7 @@ public class TeamResponse
     public int DepartmentId { get; set; }
     public string DepartmentName { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public DateTime? DeactivatedAt { get; set; }   // not active and null = a new team that was never activated
 
     // Both null = the team has no Key Person. An active team can lose the Key Person when they leave the department.
     public int? KeyPersonEmployeeId { get; set; }
@@ -26,6 +27,8 @@ public class TeamResponse
 // One team, with its people.
 public class TeamDetailsResponse : TeamResponse
 {
+    public string? DeactivatedByName { get; set; }
+    public string? DeactivationReason { get; set; }   // only for the manager and the supervisors of the department
     public List<TeamMemberResponse> Members { get; set; } = [];   // the Key Person first
 }
 

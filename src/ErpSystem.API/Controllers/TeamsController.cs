@@ -101,4 +101,44 @@ public class TeamsController : ControllerBase
         return Ok(new ApiResponse<TeamDetailsResponse> { Data = team, Success = true, Message = "Team activated." });
     }
     #endregion
+
+    #region Change a team
+    // The name and the description.
+    [HttpPut(BaseRouter.TeamRouter.Id)]
+    [ProducesResponseType(typeof(ApiResponse<TeamDetailsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<TeamDetailsResponse>>> Update(int id, [FromBody] UpdateTeamCommand command, CancellationToken cancellationToken)
+    {
+        command.TeamId = id;
+        var team = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<TeamDetailsResponse> { Data = team, Success = true, Message = "Team saved." });
+    }
+
+    // The Key Person of an active team is refused: choose another one first.
+    [HttpPost(BaseRouter.TeamRouter.RemoveMember)]
+    [ProducesResponseType(typeof(ApiResponse<TeamDetailsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<TeamDetailsResponse>>> RemoveMember(int id, int employeeId, CancellationToken cancellationToken)
+    {
+        var team = await _sender.Send(new RemoveTeamMemberCommand(id, employeeId), cancellationToken);
+        return Ok(new ApiResponse<TeamDetailsResponse> { Data = team, Success = true, Message = "Member removed." });
+    }
+
+    // Everybody leaves the team. To use it again: steps 2 to 4 above.
+    [HttpPost(BaseRouter.TeamRouter.Deactivate)]
+    [ProducesResponseType(typeof(ApiResponse<TeamDetailsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<TeamDetailsResponse>>> Deactivate(int id, [FromBody] DeactivateTeamCommand command, CancellationToken cancellationToken)
+    {
+        command.TeamId = id;
+        var team = await _sender.Send(command, cancellationToken);
+        return Ok(new ApiResponse<TeamDetailsResponse> { Data = team, Success = true, Message = "Team deactivated." });
+    }
+    #endregion
 }

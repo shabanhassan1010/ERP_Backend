@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ErpSystem.IntegrationTests.Teams;
 
-// TM-01. The row numbers are those of the table in 05-Teams.md.
+// TM-01, TM-02 and TM-06. The row numbers are those of the table in 05-Teams.md.
 [Collection(ApiCollection.Name)]
 public class TeamTests : DepartmentTestBase
 {
@@ -47,6 +47,15 @@ public class TeamTests : DepartmentTestBase
         device.PutAsJsonAsync($"{TeamsUrl}/{team.TeamId}/key-person", new { employeeId = person.EmployeeId });
 
     private static Task<HttpResponseMessage> ActivateAsync(HttpClient device, TeamDetailsResponse team) => device.PostAsync($"{TeamsUrl}/{team.TeamId}/activate", null);
+
+    private static Task<HttpResponseMessage> UpdateAsync(HttpClient device, TeamDetailsResponse team, string nameEn, string? description = null) =>
+        device.PutAsJsonAsync($"{TeamsUrl}/{team.TeamId}", new { nameEn, description });
+
+    private static Task<HttpResponseMessage> RemoveAsync(HttpClient device, TeamDetailsResponse team, EmployeeResponse person) =>
+        device.PostAsync($"{TeamsUrl}/{team.TeamId}/members/{person.EmployeeId}/remove", null);
+
+    private static Task<HttpResponseMessage> DeactivateAsync(HttpClient device, TeamDetailsResponse team, string reason = "Not needed") =>
+        device.PostAsJsonAsync($"{TeamsUrl}/{team.TeamId}/deactivate", new { reason });
 
     private static async Task<TeamDetailsResponse> DoneAsync(Task<HttpResponseMessage> request) => await ReadDataAsync<TeamDetailsResponse>(await request);
 
@@ -289,6 +298,143 @@ public class TeamTests : DepartmentTestBase
         Assert.Contains((await add).StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity });
         Assert.Equal(HttpStatusCode.OK, (await move).StatusCode);
         Assert.Empty((await GetAsync(crew.HebaDevice, team)).Members);
+    }
+    #endregion
+
+    #region Rename, remove, deactivate
+    [Fact]   // rows 20 to 22
+    public async Task Team_Should_BeRenamed_WhenTheNameIsFree()
+    {
+        var crew = await NewCrewAsync();
+        var team = await NewTeamAsync(crew, "Tech Support", crew.Ali);
+        await NewTeamAsync(crew, "Networks", crew.Nour);
+
+        var renamed = await DoneAsync(UpdateAsync(crew.HebaDevice, team, " IT Support ", "Screens and printers"));
+        Assert.Equal(("IT Support", "Screens and printers", true, "Ali"), (renamed.NameEn, renamed.Description, renamed.IsActive, renamed.KeyPersonName));
+
+        await ReadErrorAsync(await UpdateAsync(crew.HebaDevice, team, "networks"), HttpStatusCode.Conflict);
+        await ReadErrorAsync(await UpdateAsync(crew.HebaDevice, team, " "), HttpStatusCode.BadRequest);
+        Assert.Equal("IT Support", (await GetAsync(crew.HebaDevice, team)).NameEn);
+
+        await DoneAsync(UpdateAsync(crew.HebaDevice, team, "IT Support", "Screens"));   // the same name is not a new name
+        Assert.Single(await EventsAsync(team), e => e == "RENAMED");
+        await NewTeamAsync(crew, "Tech Support", crew.Ali);   // the old name is free
+    }
+
+    [Fact]   // rows 23 to 25
+    public async Task Member_Should_BeRemoved_ButNotTheKeyPersonOfAnActiveTeam()
+    {
+        var crew = await NewCrewAsync();
+        var nourDevice = await SignInAsEmployeeAsync(crew.Nour);
+        var team = await NewTeamAsync(crew, "Tech Support", crew.Ali, crew.Nour);
+
+        Assert.Equal(["Ali"], Names(await DoneAsync(RemoveAsync(crew.HebaDevice, team, crew.Nour))));
+        var message = (await BellAsync(nourDevice))[0];   // the newest first
+        Assert.Equal(("TEAM_MEMBER_REMOVED", "You are not in Tech Support any more"), (message.Type, message.Title));
+        await ReadErrorAsync(await RemoveAsync(crew.HebaDevice, team, crew.Nour), HttpStatusCode.Conflict);   // twice
+
+        await ReadErrorAsync(await RemoveAsync(crew.HebaDevice, team, crew.Ali), HttpStatusCode.UnprocessableEntity);
+        await DoneAsync(AddMembersAsync(crew.HebaDevice, team, crew.Nour));   // a removed person can come again
+        await DoneAsync(SetKeyPersonAsync(crew.HebaDevice, team, crew.Nour));
+        Assert.Equal(["Nour"], Names(await DoneAsync(RemoveAsync(crew.HebaDevice, team, crew.Ali))));
+
+        // Before the team is activated, the Key Person can go too.
+        var draft = await CreateAsync(crew.HebaDevice, "Networks");
+        await DoneAsync(AddMembersAsync(crew.HebaDevice, draft, crew.Ali));
+        await DoneAsync(SetKeyPersonAsync(crew.HebaDevice, draft, crew.Ali));
+        Assert.Empty((await DoneAsync(RemoveAsync(crew.HebaDevice, draft, crew.Ali))).Members);
+
+        await using var context = Api.CreateContext();
+        var first = await context.TeamMembers.Where(m => m.TeamId == team.TeamId && m.EmployeeId == crew.Nour.EmployeeId).OrderBy(m => m.TeamMemberId).FirstAsync();
+        Assert.Equal((MembershipEndReason.Removed, crew.Heba.EmployeeId), (first.EndReason, first.EndedBy));
+    }
+
+    [Fact]   // rows 26 to 29
+    public async Task DeactivatedTeam_Should_BeEmpty_AndStartAgainWithNewPeople()
+    {
+        var crew = await NewCrewAsync();
+        var aliDevice = await SignInAsEmployeeAsync(crew.Ali);
+        var team = await NewTeamAsync(crew, "Tech Support", crew.Ali, crew.Tarek);
+
+        await ReadErrorAsync(await DeactivateAsync(crew.HebaDevice, team, " "), HttpStatusCode.BadRequest);
+        var closed = await DoneAsync(DeactivateAsync(crew.HebaDevice, team, " Joined with Networks "));
+
+        Assert.Equal((false, 0, null), (closed.IsActive, closed.MemberCount, closed.KeyPersonName));
+        Assert.Equal(("Joined with Networks", "Heba"), (closed.DeactivationReason, closed.DeactivatedByName));
+        Assert.NotNull(closed.DeactivatedAt);
+        var forHr = await GetAsync(crew.Place.Heba, team);   // HR sees that it is closed, but not why
+        Assert.Equal((closed.DeactivatedAt, "Heba", null), (forHr.DeactivatedAt, forHr.DeactivatedByName, forHr.DeactivationReason));
+        Assert.Equal("Joined with Networks", (await GetAsync(await SignInAsEmployeeAsync(crew.Tarek), team)).DeactivationReason);
+        var message = (await BellAsync(aliDevice))[0];
+        Assert.Equal(("TEAM_DEACTIVATED", "The team Tech Support was closed"), (message.Type, message.Title));
+        Assert.DoesNotContain(await BellAsync(crew.HebaDevice), m => m.Type == "KEY_PERSON_MISSING");
+        await ReadErrorAsync(await DeactivateAsync(crew.HebaDevice, team), HttpStatusCode.Conflict);   // twice
+
+        // Again: nobody is back, so it needs people and a Key Person first.
+        await ReadErrorAsync(await ActivateAsync(crew.HebaDevice, team), HttpStatusCode.UnprocessableEntity);
+        await DoneAsync(AddMembersAsync(crew.HebaDevice, team, crew.Nour));
+        await DoneAsync(SetKeyPersonAsync(crew.HebaDevice, team, crew.Nour));
+        var again = await DoneAsync(ActivateAsync(crew.HebaDevice, team));
+        Assert.Equal((true, null, null), (again.IsActive, again.DeactivatedAt, again.DeactivationReason));
+        Assert.Equal(["Nour"], Names(again));
+
+        await using var context = Api.CreateContext();
+        var ended = await context.TeamMembers.Where(m => m.TeamId == team.TeamId && m.EndReason == MembershipEndReason.TeamDeactivated).CountAsync();
+        Assert.Equal(2, ended);
+        var saved = await context.TeamEvents.SingleAsync(e => e.TeamId == team.TeamId && e.EventType == "DEACTIVATED");
+        Assert.Contains("Joined with Networks", saved.DataJson);   // the reason stays, also after the team is active again
+    }
+
+    [Fact]   // row 30
+    public async Task ReactivatedTeam_Should_NeedAnotherName_WhenItsNameIsUsedNow()
+    {
+        var crew = await NewCrewAsync();
+        var old = await NewTeamAsync(crew, "Tech Support", crew.Ali);
+        await DoneAsync(DeactivateAsync(crew.HebaDevice, old));
+        await NewTeamAsync(crew, "Tech Support", crew.Nour);
+
+        await DoneAsync(AddMembersAsync(crew.HebaDevice, old, crew.Ali));
+        await DoneAsync(SetKeyPersonAsync(crew.HebaDevice, old, crew.Ali));
+        await ReadErrorAsync(await ActivateAsync(crew.HebaDevice, old), HttpStatusCode.Conflict);
+        await DoneAsync(UpdateAsync(crew.HebaDevice, old, "Second Support"));
+        Assert.True((await DoneAsync(ActivateAsync(crew.HebaDevice, old))).IsActive);
+    }
+
+    [Fact]   // row 31
+    public async Task Others_Should_NotRename_Remove_OrDeactivate()
+    {
+        var crew = await NewCrewAsync();
+        var other = await NewCrewAsync();
+        var team = await NewTeamAsync(crew, "Tech Support", crew.Ali, crew.Nour);
+
+        foreach (var (device, status) in new[]
+        {
+            (crew.Place.Heba, HttpStatusCode.Forbidden),   // HR
+            (other.HebaDevice, HttpStatusCode.NotFound),   // the manager of another department
+            (await SignInAsEmployeeAsync(crew.Ali), HttpStatusCode.NotFound)   // a member
+        })
+        {
+            await ReadErrorAsync(await UpdateAsync(device, team, "Mine"), status);
+            await ReadErrorAsync(await RemoveAsync(device, team, crew.Nour), status);
+            await ReadErrorAsync(await DeactivateAsync(device, team), status);
+        }
+
+        var tarekDevice = await SignInAsEmployeeAsync(crew.Tarek);   // a supervisor may
+        await DoneAsync(RemoveAsync(tarekDevice, team, crew.Nour));
+        Assert.False((await DoneAsync(DeactivateAsync(tarekDevice, team))).IsActive);
+    }
+
+    [Fact]   // row 32
+    public async Task Department_Should_BeDeactivated_AfterItsTeams()
+    {
+        var crew = await NewCrewAsync();
+        var hr = crew.Place.Heba;
+        var url = $"api/v1/departments/{crew.Place.DepartmentId}/deactivate";
+        var team = await NewTeamAsync(crew, "Tech Support", crew.Ali);
+
+        Assert.Contains("teams: 1", (await ReadErrorAsync(await hr.PostAsync(url, null), HttpStatusCode.UnprocessableEntity)).Message);
+        await DoneAsync(DeactivateAsync(crew.HebaDevice, team));
+        Assert.DoesNotContain("teams", (await ReadErrorAsync(await hr.PostAsync(url, null), HttpStatusCode.UnprocessableEntity)).Message);   // only the people are left
     }
     #endregion
 }

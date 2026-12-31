@@ -98,7 +98,9 @@ public static class BaseRouter
         public const string Id = Base + "/{id:int}";
         public const string PossibleMembers = Id + "/possible-members";
         public const string Members = Id + "/members";
+        public const string RemoveMember = Members + "/{employeeId:int}/remove";
         public const string KeyPerson = Id + "/key-person";
         public const string Activate = Id + "/activate";
+        public const string Deactivate = Id + "/deactivate";
     }
 }

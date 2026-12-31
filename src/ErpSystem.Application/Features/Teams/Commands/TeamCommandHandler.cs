@@ -13,11 +13,15 @@ using MediatR;
 namespace ErpSystem.Application.Features.Teams.Commands;
 
 // The steps of a new team: create it (not active yet), add people, choose the Key Person, activate it.
+// A deactivated team is empty. To use it again: the same steps from "add people" on.
 public class TeamCommandHandler :
     IRequestHandler<CreateTeamCommand, TeamDetailsResponse>,
+    IRequestHandler<UpdateTeamCommand, TeamDetailsResponse>,
     IRequestHandler<AddTeamMembersCommand, TeamDetailsResponse>,
+    IRequestHandler<RemoveTeamMemberCommand, TeamDetailsResponse>,
     IRequestHandler<SetKeyPersonCommand, TeamDetailsResponse>,
-    IRequestHandler<ActivateTeamCommand, TeamDetailsResponse>
+    IRequestHandler<ActivateTeamCommand, TeamDetailsResponse>,
+    IRequestHandler<DeactivateTeamCommand, TeamDetailsResponse>
 {
     #region Constructor
     private readonly IUnitOfWork _unitOfWork;
@@ -36,7 +40,7 @@ public class TeamCommandHandler :
     }
     #endregion
 
-    #region Create
+    #region Create and update
     public async Task<TeamDetailsResponse> Handle(CreateTeamCommand request, CancellationToken cancellationToken)
     {
         var me = await _access.GetMeAsync(cancellationToken);
@@ -56,6 +60,27 @@ public class TeamCommandHandler :
         _unitOfWork.Teams.Add(team);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return await _access.GetTeamAsync(team.TeamId, cancellationToken);
+    }
+
+    public async Task<TeamDetailsResponse> Handle(UpdateTeamCommand request, CancellationToken cancellationToken)
+    {
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var team = await _access.FindToChangeAsync(request.TeamId, cancellationToken);
+
+            var oldName = team.NameEn;
+            team.NameEn = request.NameEn.Trim();
+            team.NameAr = request.NameAr.TrimToNull();
+            team.Description = request.Description.TrimToNull();
+            if (team.NameEn != oldName)
+            {
+                await CheckNameIsFreeAsync(team, cancellationToken);
+                AddEvent(team, TeamEventTypes.Renamed, new { from = oldName, to = team.NameEn });
+            }
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        return await _access.GetTeamAsync(request.TeamId, cancellationToken);
     }
     #endregion
 
@@ -79,6 +104,26 @@ public class TeamCommandHandler :
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             await _notifier.TeamMembersAddedAsync(team, request.EmployeeIds, cancellationToken);
+        }, cancellationToken);
+
+        return await _access.GetTeamAsync(request.TeamId, cancellationToken);
+    }
+
+    // The person stays in the department, and only leaves this team.
+    public async Task<TeamDetailsResponse> Handle(RemoveTeamMemberCommand request, CancellationToken cancellationToken)
+    {
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var team = await _access.FindToChangeAsync(request.TeamId, cancellationToken);
+            var member = team.Members.FirstOrDefault(m => m.EmployeeId == request.EmployeeId)
+                ?? throw new ConflictException("This person is not in the team any more. Open the team again.");
+            if (team.IsActive && member.Role == TeamRoleCode.KeyPerson)
+                throw new BusinessException("This person is the Key Person of the team. Choose another Key Person first.");
+
+            member.End(Now(), _currentUser.EmployeeId, MembershipEndReason.Removed);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await _notifier.TeamMemberRemovedAsync(team, member.EmployeeId, cancellationToken);
         }, cancellationToken);
 
         return await _access.GetTeamAsync(request.TeamId, cancellationToken);
@@ -114,7 +159,7 @@ public class TeamCommandHandler :
     }
     #endregion
 
-    #region Activate
+    #region Activate and deactivate
     public async Task<TeamDetailsResponse> Handle(ActivateTeamCommand request, CancellationToken cancellationToken)
     {
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
@@ -128,8 +173,39 @@ public class TeamCommandHandler :
             await CheckNameIsFreeAsync(team, cancellationToken);
 
             team.IsActive = true;
+            team.DeactivatedAt = null;   // when and why it was deactivated stays in TEAM_EVENT
+            team.DeactivatedBy = null;
+            team.DeactivationReason = null;
             AddEvent(team, TeamEventTypes.Activated);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        return await _access.GetTeamAsync(request.TeamId, cancellationToken);
+    }
+
+    // Nothing is deleted. The people leave the team, and they don't come back by themselves when it is activated again.
+    // TODO with the tickets: refuse it while the team has open tickets, or while new tickets are still sent to it.
+    public async Task<TeamDetailsResponse> Handle(DeactivateTeamCommand request, CancellationToken cancellationToken)
+    {
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var team = await _access.FindToChangeAsync(request.TeamId, cancellationToken);
+            if (!team.IsActive)
+                throw new ConflictException("This team is not active. Open the team again.");   // not silent, because the reason would get lost
+
+            var now = Now();
+            var members = team.Members.ToList();
+            foreach (var member in members)
+                member.End(now, _currentUser.EmployeeId, MembershipEndReason.TeamDeactivated);
+
+            team.IsActive = false;
+            team.DeactivatedAt = now;
+            team.DeactivatedBy = _currentUser.EmployeeId;
+            team.DeactivationReason = request.Reason.Trim();
+            AddEvent(team, TeamEventTypes.Deactivated, new { reason = team.DeactivationReason });
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await _notifier.TeamDeactivatedAsync(team, members.Select(m => m.EmployeeId).ToList(), cancellationToken);
         }, cancellationToken);
 
         return await _access.GetTeamAsync(request.TeamId, cancellationToken);

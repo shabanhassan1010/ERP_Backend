@@ -124,6 +124,21 @@ public class Notifier
         await SendAsync(NotificationTypes.TeamMemberAdded, logins.Values.ToList(), "You joined a team", team.NameEn, null, team.TeamId, cancellationToken);
     }
 
+    public async Task TeamMemberRemovedAsync(Team team, int employeeId, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employeeId], cancellationToken);
+        await SendAsync(NotificationTypes.TeamMemberRemoved, logins.Values.ToList(), $"You are not in {team.NameEn} any more",
+            "You still work in the same department.", null, team.TeamId, cancellationToken);
+    }
+
+    // Without the reason: it is for the manager and the supervisors of the department, on the page of the team.
+    public async Task TeamDeactivatedAsync(Team team, List<int> employeeIds, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync(employeeIds, cancellationToken);
+        await SendAsync(NotificationTypes.TeamDeactivated, logins.Values.ToList(), $"The team {team.NameEn} was closed",
+            "You are not in it any more. You still work in the same department.", null, team.TeamId, cancellationToken);
+    }
+
     public async Task KeyPersonChangedAsync(Team team, int newEmployeeId, int? oldEmployeeId, CancellationToken cancellationToken)
     {
         var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync(oldEmployeeId is null ? [newEmployeeId] : [newEmployeeId, oldEmployeeId.Value], cancellationToken);

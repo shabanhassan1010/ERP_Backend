@@ -50,6 +50,7 @@ public class TeamRepository : ITeamRepository
                 DepartmentId = t.DepartmentId,
                 DepartmentName = t.Department.NameEn,
                 IsActive = t.IsActive,
+                DeactivatedAt = t.DeactivatedAt,
                 KeyPersonEmployeeId = t.Members.Where(m => m.ValidTo == null && m.Role == TeamRoleCode.KeyPerson).Select(m => (int?)m.EmployeeId).FirstOrDefault(),
                 KeyPersonName = t.Members.Where(m => m.ValidTo == null && m.Role == TeamRoleCode.KeyPerson).Select(m => m.Employee.NameEn).FirstOrDefault(),
                 MemberCount = t.Members.Count(m => m.ValidTo == null)
@@ -72,6 +73,9 @@ public class TeamRepository : ITeamRepository
                 DepartmentId = t.DepartmentId,
                 DepartmentName = t.Department.NameEn,
                 IsActive = t.IsActive,
+                DeactivatedAt = t.DeactivatedAt,
+                DeactivatedByName = t.DeactivatedByEmployee!.NameEn,
+                DeactivationReason = t.DeactivationReason,
                 Members = t.Members
                     .Where(m => m.ValidTo == null)
                     .OrderByDescending(m => m.Role).ThenBy(m => m.Employee.NameEn).ThenBy(m => m.EmployeeId)

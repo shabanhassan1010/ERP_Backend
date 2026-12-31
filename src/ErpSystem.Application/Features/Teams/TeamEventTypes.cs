@@ -4,7 +4,9 @@ namespace ErpSystem.Application.Features.Teams;
 public static class TeamEventTypes
 {
     public const string Created = "CREATED";
-    public const string Activated = "ACTIVATED";
+    public const string Renamed = "RENAMED";
+    public const string Activated = "ACTIVATED";       // the first time, and again after DEACTIVATED
+    public const string Deactivated = "DEACTIVATED";   // with the reason
     public const string KeyPersonChanged = "KEY_PERSON_CHANGED";
     public const string KeyPersonMissing = "KEY_PERSON_MISSING";
 }
