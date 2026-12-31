@@ -91,4 +91,14 @@ public static class BaseRouter
         public const string Activate = Id + "/activate";
         public const string PossibleManagers = Base + "/possible-managers";
     }
+
+    public static class TeamRouter
+    {
+        public const string Base = Rule + "/teams";
+        public const string Id = Base + "/{id:int}";
+        public const string PossibleMembers = Id + "/possible-members";
+        public const string Members = Id + "/members";
+        public const string KeyPerson = Id + "/key-person";
+        public const string Activate = Id + "/activate";
+    }
 }

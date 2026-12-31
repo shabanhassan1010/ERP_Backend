@@ -20,13 +20,14 @@ public class UnitOfWork : IUnitOfWork
     public IDepartmentRepository Departments { get; }
     public IJobTitleRepository JobTitles { get; }
     public IEmployeeRepository Employees { get; }
+    public ITeamRepository Teams { get; }
     public INotificationRepository Notifications { get; }
     public IDashboardRepository Dashboard { get; }
 
     public UnitOfWork(ErpSystemDbContext context, ICurrentUser currentUser, TimeProvider timeProvider,
                       IUserRepository users, IRefreshTokenRepository refreshTokens, ICompanyRepository companies, IBranchRepository branches,
                       IDepartmentRepository departments, IJobTitleRepository jobTitles, IEmployeeRepository employees,
-                      INotificationRepository notifications, IDashboardRepository dashboard)
+                      ITeamRepository teams, INotificationRepository notifications, IDashboardRepository dashboard)
     {
         _context = context;
         _currentUser = currentUser;
@@ -38,6 +39,7 @@ public class UnitOfWork : IUnitOfWork
         Departments = departments;
         JobTitles = jobTitles;
         Employees = employees;
+        Teams = teams;
         Notifications = notifications;
         Dashboard = dashboard;
     }

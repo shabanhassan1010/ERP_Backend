@@ -310,6 +310,17 @@ public class UserRepository : IUserRepository
             .ToDictionaryAsync(row => row.EmployeeId, row => row.Id, cancellationToken);
     }
 
+    public async Task<List<Guid>> GetIdsOfDepartmentLeadsAsync(int departmentId, CancellationToken cancellationToken)
+    {
+        var disabledFrom = DisabledFrom();
+        return await _context.Users
+            .Where(u => u.LockoutEnd == null || u.LockoutEnd <= disabledFrom)
+            .Where(u => u.Employee!.IsActive && u.Employee.DepartmentId == departmentId
+                && (u.Employee.PositionLevel == PositionLevel.Manager || u.Employee.PositionLevel == PositionLevel.Supervisor))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken)
     {
         var disabledFrom = DisabledFrom();

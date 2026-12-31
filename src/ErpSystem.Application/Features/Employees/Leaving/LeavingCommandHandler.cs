@@ -1,6 +1,7 @@
 #region
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Notifications;
+using ErpSystem.Application.Features.Teams;
 using ErpSystem.Application.Features.Users;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
@@ -18,6 +19,7 @@ public class LeavingCommandHandler :
 {
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
+    private readonly TeamLeaver _teamLeaver;
     private readonly EmployeeLocker _locker;
     private readonly ReportingLine _reportingLine;
     private readonly DepartmentLeads _departmentLeads;
@@ -28,10 +30,11 @@ public class LeavingCommandHandler :
     #endregion
 
     #region Constructor
-    public LeavingCommandHandler(IUnitOfWork unitOfWork, EmployeeLocker locker, ReportingLine reportingLine, DepartmentLeads departmentLeads, LoginCloser loginCloser,
+    public LeavingCommandHandler(IUnitOfWork unitOfWork, TeamLeaver teamLeaver, EmployeeLocker locker, ReportingLine reportingLine, DepartmentLeads departmentLeads, LoginCloser loginCloser,
                                  Notifier notifier, ICurrentUser currentUser, ILogger<LeavingCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
+        _teamLeaver = teamLeaver;
         _locker = locker;
         _reportingLine = reportingLine;
         _departmentLeads = departmentLeads;
@@ -77,6 +80,7 @@ public class LeavingCommandHandler :
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             await _departmentLeads.UpdateAsync(employee.DepartmentId, cancellationToken);   // the place of the manager is free now
+            await _teamLeaver.LeaveAllAsync(employee, MembershipEndReason.Terminated, cancellationToken);
 
             // 4. The login. After the save, because from then on no admin can link a login to this person.
             var loginId = await _unitOfWork.Employees.GetLoginIdAsync(employee.EmployeeId, cancellationToken);

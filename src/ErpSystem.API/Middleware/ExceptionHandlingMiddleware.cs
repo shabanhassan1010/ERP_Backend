@@ -37,6 +37,10 @@ public class ExceptionHandlingMiddleware
         {
             await WriteAsync(context, StatusCodes.Status401Unauthorized, exception.Message);
         }
+        catch (ForbiddenException exception)
+        {
+            await WriteAsync(context, StatusCodes.Status403Forbidden, exception.Message);
+        }
         catch (NotFoundException exception)
         {
             await WriteAsync(context, StatusCodes.Status404NotFound, exception.Message);
