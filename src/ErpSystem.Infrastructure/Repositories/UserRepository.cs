@@ -122,7 +122,8 @@ public class UserRepository : IUserRepository
                     .ToList(),
                 u.Employee == null || !u.Employee.IsActive
                     ? null
-                    : new UserPlace(u.Employee.EmployeeId, u.Employee.PositionLevel, u.Employee.CompanyId, u.Employee.DepartmentId)))
+                    : new UserPlace(u.Employee.EmployeeId, u.Employee.PositionLevel, u.Employee.CompanyId, u.Employee.DepartmentId,
+                        _context.TeamMembers.Any(m => m.EmployeeId == u.Employee.EmployeeId && m.ValidTo == null))))
             .FirstOrDefaultAsync(cancellationToken);
     }
     #endregion

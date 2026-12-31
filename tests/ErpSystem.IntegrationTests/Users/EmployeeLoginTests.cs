@@ -149,7 +149,7 @@ public class EmployeeLoginTests : ApiTestBase
         // Her old token stops, and a refresh gives one that knows the employee.
         await ReadErrorAsync(await heba.GetAsync("api/v1/me/access"), HttpStatusCode.Unauthorized);
         UseToken(heba, await ReadLoginAsync(await heba.PostAsync("api/v1/auth/refresh", null)));
-        Assert.Equal(["dashboard", "people", "profile", "teams", "tickets"], (await ReadDataAsync<MyAccessResponse>(await heba.GetAsync("api/v1/me/access"))).Pages.Order());   // the test employee is an owner, so there is a dashboard
+        Assert.Equal(["dashboard", "people", "profile", "tickets"], (await ReadDataAsync<MyAccessResponse>(await heba.GetAsync("api/v1/me/access"))).Pages.Order());   // the test employee is an owner, so there is a dashboard
 
         // What she writes from now on carries her name.
         var code = NewName();

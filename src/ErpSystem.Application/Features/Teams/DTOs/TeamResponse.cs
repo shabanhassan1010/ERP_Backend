@@ -21,7 +21,7 @@ public class TeamResponse
     public string? KeyPersonName { get; set; }
 
     public int MemberCount { get; set; }   // the Key Person too
-    public bool CanEdit { get; set; }      // true for the manager and the supervisors of the department. The screen shows its buttons with it
+    public bool CanEdit { get; set; }      // true for the manager and the supervisors of the department, false for a member. The screen shows its buttons with it
 }
 
 // One team, with its people.

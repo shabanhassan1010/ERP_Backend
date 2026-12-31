@@ -202,30 +202,78 @@ public class TeamTests : DepartmentTestBase
         var crew = await NewCrewAsync();
         var other = await NewCrewAsync();
         var team = await NewTeamAsync(crew, "Tech Support", crew.Ali);
-        var hr = crew.Place.Heba;   // the HR admin of the tests. No employee, so no department
-
-        // HR looks at every department, and changes nothing.
-        Assert.False((await GetAsync(hr, team)).CanEdit);
-        var page = await ReadDataAsync<PagedResult<TeamResponse>>(await hr.GetAsync($"{TeamsUrl}?departmentId={crew.Place.DepartmentId}&search=tech&isActive=true"));
-        Assert.Equal((team.TeamId, "Ali", false), (page.Items.Single().TeamId, page.Items.Single().KeyPersonName, page.Items.Single().CanEdit));
-        await ReadErrorAsync(await hr.PostAsJsonAsync(TeamsUrl, new { nameEn = "HR team" }), HttpStatusCode.Forbidden);
-        await ReadErrorAsync(await AddMembersAsync(hr, team, crew.Nour), HttpStatusCode.Forbidden);
-        await ReadErrorAsync(await SetKeyPersonAsync(hr, team, crew.Ali), HttpStatusCode.Forbidden);
-        await ReadErrorAsync(await ActivateAsync(hr, team), HttpStatusCode.Forbidden);
 
         // The manager of another department does not even see it.
         await ReadErrorAsync(await other.HebaDevice.GetAsync($"{TeamsUrl}/{team.TeamId}"), HttpStatusCode.NotFound);
         await ReadErrorAsync(await AddMembersAsync(other.HebaDevice, team, other.Ali), HttpStatusCode.NotFound);
-        Assert.Empty((await ReadDataAsync<PagedResult<TeamResponse>>(await other.HebaDevice.GetAsync($"{TeamsUrl}?departmentId={crew.Place.DepartmentId}"))).Items);
+        Assert.Empty((await ReadDataAsync<PagedResult<TeamResponse>>(await other.HebaDevice.GetAsync($"{TeamsUrl}?departmentId={crew.Place.DepartmentId}"))).Items);   // asking for the department changes nothing
 
-        // A member, and the system admin.
-        foreach (var device in new[] { await SignInAsEmployeeAsync(crew.Ali), await SignInAsync(await CreateLoginAsync(roles: AppRole.SystemAdmin)) })
+        // HR, somebody of the department who is not in the team, and the system admin.
+        foreach (var device in new[] { crew.Place.Heba, await SignInAsEmployeeAsync(crew.Nour), await SignInAsync(await CreateLoginAsync(roles: AppRole.SystemAdmin)) })
         {
             await ReadErrorAsync(await device.GetAsync(TeamsUrl), HttpStatusCode.Forbidden);
             await ReadErrorAsync(await device.GetAsync($"{TeamsUrl}/{team.TeamId}"), HttpStatusCode.NotFound);
             await ReadErrorAsync(await device.PostAsJsonAsync(TeamsUrl, new { nameEn = "Mine" }), HttpStatusCode.Forbidden);
         }
         await ReadErrorAsync(await Api.CreateDevice().GetAsync(TeamsUrl), HttpStatusCode.Unauthorized);
+    }
+    #endregion
+
+    #region Members and HR
+    [Fact]   // rows 38 to 40
+    public async Task Member_Should_SeeOnlyTheirOwnTeams_AndChangeNothing()
+    {
+        var crew = await NewCrewAsync();
+        var ali = await SignInAsEmployeeAsync(crew.Ali);
+        async Task<List<string>> PagesAsync() => (await ReadDataAsync<MyAccessResponse>(await ali.GetAsync("api/v1/me/access"))).Pages;
+        Assert.DoesNotContain("teams", await PagesAsync());
+
+        var mine = await NewTeamAsync(crew, "Tech Support", crew.Tarek, crew.Ali);
+        var other = await NewTeamAsync(crew, "Networks", crew.Nour);   // the same department, without Ali
+
+        Assert.Contains("teams", await PagesAsync());
+        Assert.Equal("teams", (await BellAsync(ali)).Single(m => m.Type == "TEAM_MEMBER_ADDED").PageKey);
+        var row = Assert.Single((await ReadDataAsync<PagedResult<TeamResponse>>(await ali.GetAsync(TeamsUrl))).Items);
+        Assert.Equal(("Tech Support", "Tarek", 2, false), (row.NameEn, row.KeyPersonName, row.MemberCount, row.CanEdit));
+        var team = await GetAsync(ali, mine);
+        Assert.Equal(["Tarek", "Ali"], Names(team));
+        Assert.False(team.CanEdit);
+        await ReadErrorAsync(await ali.GetAsync($"{TeamsUrl}/{other.TeamId}"), HttpStatusCode.NotFound);
+
+        // No change of any kind, also not of himself.
+        await ReadErrorAsync(await ali.GetAsync($"{TeamsUrl}/{mine.TeamId}/possible-members"), HttpStatusCode.Forbidden);
+        await ReadErrorAsync(await AddMembersAsync(ali, mine, crew.Nour), HttpStatusCode.Forbidden);
+        await ReadErrorAsync(await SetKeyPersonAsync(ali, mine, crew.Ali), HttpStatusCode.Forbidden);
+        await ReadErrorAsync(await RemoveAsync(ali, mine, crew.Ali), HttpStatusCode.Forbidden);
+        await ReadErrorAsync(await ActivateAsync(ali, mine), HttpStatusCode.Forbidden);
+
+        // The team is closed: it is gone for him, with its reason.
+        await DoneAsync(DeactivateAsync(crew.HebaDevice, mine));
+        await ReadErrorAsync(await ali.GetAsync($"{TeamsUrl}/{mine.TeamId}"), HttpStatusCode.NotFound);
+        await ReadErrorAsync(await ali.GetAsync(TeamsUrl), HttpStatusCode.Forbidden);
+        Assert.DoesNotContain("teams", await PagesAsync());
+    }
+
+    [Fact]   // rows 36 and 37
+    public async Task HrAdmin_Should_SeeOnlyTheTeamsOfTheirOwnDepartment()
+    {
+        var it = await NewCrewAsync();
+        var hr = await NewCrewAsync();
+        var itTeam = await NewTeamAsync(it, "Tech Support", it.Ali);
+        await NewTeamAsync(hr, "Recruitment", hr.Ali);
+
+        // The supervisor of HR, who has the role HrAdmin too.
+        var ahmed = await SignInAsEmployeeAsync(hr.Tarek, AppRole.HrAdmin, AppRole.Employee);
+        Assert.Contains("teams", (await ReadDataAsync<MyAccessResponse>(await ahmed.GetAsync("api/v1/me/access"))).Pages);
+        Assert.Equal(["Recruitment"], (await ReadDataAsync<PagedResult<TeamResponse>>(await ahmed.GetAsync(TeamsUrl))).Items.Select(t => t.NameEn));
+        await ReadErrorAsync(await ahmed.GetAsync($"{TeamsUrl}/{itTeam.TeamId}"), HttpStatusCode.NotFound);
+        await ReadErrorAsync(await ahmed.GetAsync($"{TeamsUrl}/{itTeam.TeamId}/possible-members"), HttpStatusCode.NotFound);
+        await ReadErrorAsync(await AddMembersAsync(ahmed, itTeam, it.Nour), HttpStatusCode.NotFound);
+
+        // A regular employee of HR with the role HrAdmin leads nobody.
+        var nour = await SignInAsEmployeeAsync(hr.Nour, AppRole.HrAdmin, AppRole.Employee);
+        Assert.DoesNotContain("teams", (await ReadDataAsync<MyAccessResponse>(await nour.GetAsync("api/v1/me/access"))).Pages);
+        await ReadErrorAsync(await nour.GetAsync(TeamsUrl), HttpStatusCode.Forbidden);
     }
     #endregion
 
@@ -279,14 +327,15 @@ public class TeamTests : DepartmentTestBase
         var crew = await NewCrewAsync();
         var team = await NewTeamAsync(crew, "Tech Support", crew.Tarek, crew.Ali, crew.Nour);
         var hr = crew.Place.Heba;
+        var tarekDevice = await SignInAsEmployeeAsync(crew.Tarek);
 
         await ReadDataAsync<EmployeeStatusResponse>(await hr.PostAsJsonAsync($"{Url}/{crew.Heba.EmployeeId}/deactivate", new { leftOn = Today }));
         await ReadDataAsync<ChangePositionResponse>(await hr.PutAsJsonAsync($"{Url}/{crew.Tarek.EmployeeId}/position", new { jobTitleId = crew.Place.Titles[PositionLevel.Manager] }));
-        Assert.Equal((null, 2), ((await GetAsync(hr, team)).KeyPersonName, (await GetAsync(hr, team)).MemberCount));
+        Assert.Equal((null, 2), ((await GetAsync(tarekDevice, team)).KeyPersonName, (await GetAsync(tarekDevice, team)).MemberCount));
 
         var answer = await hr.PutAsJsonAsync($"api/v1/companies/{crew.Place.Nabil.CompanyId}/owner", new { employeeId = crew.Nour.EmployeeId, changedOn = Today });
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        Assert.Equal(["Ali"], Names(await GetAsync(hr, team)));
+        Assert.Equal(["Ali"], Names(await GetAsync(tarekDevice, team)));
     }
 
     [Fact]   // row 19
@@ -398,8 +447,6 @@ public class TeamTests : DepartmentTestBase
         Assert.Equal((false, 0, null), (closed.IsActive, closed.MemberCount, closed.KeyPersonName));
         Assert.Equal(("Joined with Networks", "Heba"), (closed.DeactivationReason, closed.DeactivatedByName));
         Assert.NotNull(closed.DeactivatedAt);
-        var forHr = await GetAsync(crew.Place.Heba, team);   // HR sees that it is closed, but not why
-        Assert.Equal((closed.DeactivatedAt, "Heba", null), (forHr.DeactivatedAt, forHr.DeactivatedByName, forHr.DeactivationReason));
         Assert.Equal("Joined with Networks", (await GetAsync(await SignInAsEmployeeAsync(crew.Tarek), team)).DeactivationReason);
         var message = (await BellAsync(aliDevice))[0];
         Assert.Equal(("TEAM_DEACTIVATED", "The team Tech Support was closed"), (message.Type, message.Title));
@@ -445,9 +492,9 @@ public class TeamTests : DepartmentTestBase
 
         foreach (var (device, status) in new[]
         {
-            (crew.Place.Heba, HttpStatusCode.Forbidden),   // HR
+            (crew.Place.Heba, HttpStatusCode.NotFound),   // HR
             (other.HebaDevice, HttpStatusCode.NotFound),   // the manager of another department
-            (await SignInAsEmployeeAsync(crew.Ali), HttpStatusCode.NotFound)   // a member
+            (await SignInAsEmployeeAsync(crew.Ali), HttpStatusCode.Forbidden)   // a member may only look
         })
         {
             await ReadErrorAsync(await SaveAsync(device, team, "Mine"), status);

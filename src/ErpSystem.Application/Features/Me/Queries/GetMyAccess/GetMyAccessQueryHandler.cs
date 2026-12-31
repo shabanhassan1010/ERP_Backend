@@ -28,7 +28,7 @@ public class GetMyAccessQueryHandler : IRequestHandler<GetMyAccessQuery, MyAcces
         var access = await _unitOfWork.Users.GetAccessAsync(_currentUser.UserId, cancellationToken)
             ?? throw new AuthenticationFailedException("Your session has ended. Sign in again.");
 
-        var pages = PageList.For(access.Roles, access.Place?.PositionLevel);
+        var pages = PageList.For(access.Roles, access.Place?.PositionLevel, access.Place?.IsInATeam == true);
         return new MyAccessResponse
         {
             UserName = access.UserName,

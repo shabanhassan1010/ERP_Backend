@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ErpSystem.API.Controllers;
 
-// No role here: what a person may do depends on their position in the department, and TeamAccess checks it. HR reads, the manager and the supervisors write.
+// No role here: what a person may do depends on their position in the department, and TeamAccess checks it.
 [ApiController]
 [Authorize]
 [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
