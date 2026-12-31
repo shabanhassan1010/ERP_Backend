@@ -51,6 +51,11 @@ public class UnitOfWork : IUnitOfWork
         {
             return await _context.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A row with a RowVersion was changed after we read it, in the same moment. EF Core checks it at the save.
+            throw new ConcurrencyException();
+        }
         catch (DbUpdateException exception) when (exception.IsDuplicate())
         {
             // The handlers check first and say which field it is. This is for two people who save the same value at the same moment.

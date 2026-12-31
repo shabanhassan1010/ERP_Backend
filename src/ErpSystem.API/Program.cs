@@ -12,7 +12,7 @@ builder.Services.AddInfrastructureDependencies(builder.Configuration);
 
 builder.Services.AddApiDependencies();   // controllers, the check of the access token, the limit of sign-in tries
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<SwaggerTokenTransformer>());
-builder.Services.AddHealthChecks();
+builder.Services.AddDatabaseHealthCheck();
 
 var app = builder.Build();
 
@@ -46,6 +46,6 @@ app.UseMiddleware<PasswordChangeRequiredMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();  // map routes to the controllers , so the API can answer requests
-app.MapHealthChecks("/health").AllowAnonymous();   // answers "Healthy" when the API is running
+app.MapHealthChecks("/health").AllowAnonymous();   // "Healthy" (200), or "Unhealthy" (503) when the database can't be reached
 
 app.Run();

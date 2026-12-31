@@ -49,6 +49,10 @@ public class ExceptionHandlingMiddleware
         {
             await WriteAsync(context, StatusCodes.Status409Conflict, exception.Message);
         }
+        catch (ConcurrencyException exception)
+        {
+            await WriteAsync(context, StatusCodes.Status409Conflict, exception.Message, code: ErrorCodes.ChangedBySomebodyElse);
+        }
         catch (BusinessException exception)
         {
             await WriteAsync(context, StatusCodes.Status422UnprocessableEntity, exception.Message);
@@ -71,10 +75,10 @@ public class ExceptionHandlingMiddleware
     }
 
     #region Private Methods
-    private static async Task WriteAsync(HttpContext context, int status, string message, Dictionary<string, string[]>? errors = null)
+    private static async Task WriteAsync(HttpContext context, int status, string message, Dictionary<string, string[]>? errors = null, string? code = null)
     {
         context.Response.StatusCode = status;
-        await context.Response.WriteAsJsonAsync(new ErrorResponse { Message = message, Errors = errors });
+        await context.Response.WriteAsJsonAsync(new ErrorResponse { Message = message, Code = code, Errors = errors });
     }
 
     private static Dictionary<string, string[]> GroupByField(ValidationException exception)

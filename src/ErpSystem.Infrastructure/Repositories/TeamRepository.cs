@@ -74,6 +74,7 @@ public class TeamRepository : ITeamRepository
                 DepartmentName = t.Department.NameEn,
                 IsActive = t.IsActive,
                 DeactivatedAt = t.DeactivatedAt,
+                RowVersion = t.RowVersion,
                 DeactivatedByName = t.DeactivatedByEmployee!.NameEn,
                 DeactivationReason = t.DeactivationReason,
                 Members = t.Members

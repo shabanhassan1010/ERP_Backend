@@ -21,6 +21,7 @@ public class UpdateTeamCommand : TeamFields, IRequest<TeamDetailsResponse>
 {
     [JsonIgnore]   // comes from the address, not from the body
     public int TeamId { get; set; }
+    public byte[] RowVersion { get; set; } = [];   // the one that came with the team. Text in JSON
 }
 
 public class AddTeamMembersCommand : IRequest<TeamDetailsResponse>
@@ -67,7 +68,11 @@ public class CreateTeamCommandValidator : AbstractValidator<CreateTeamCommand>
 
 public class UpdateTeamCommandValidator : AbstractValidator<UpdateTeamCommand>
 {
-    public UpdateTeamCommandValidator() => Include(new TeamFieldsValidator());
+    public UpdateTeamCommandValidator()
+    {
+        Include(new TeamFieldsValidator());
+        RuleFor(x => x.RowVersion).NotEmpty().WithMessage("The version of the team is missing. Open the team again.");
+    }
 }
 
 public class AddTeamMembersCommandValidator : AbstractValidator<AddTeamMembersCommand>
