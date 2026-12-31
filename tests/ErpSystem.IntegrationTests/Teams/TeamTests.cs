@@ -48,8 +48,13 @@ public class TeamTests : DepartmentTestBase
 
     private static Task<HttpResponseMessage> ActivateAsync(HttpClient device, TeamDetailsResponse team) => device.PostAsync($"{TeamsUrl}/{team.TeamId}/activate", null);
 
-    private static Task<HttpResponseMessage> UpdateAsync(HttpClient device, TeamDetailsResponse team, string nameEn, string? description = null) =>
-        device.PutAsJsonAsync($"{TeamsUrl}/{team.TeamId}", new { nameEn, description });
+    // Opens the team first, as the screen does.
+    private static async Task<HttpResponseMessage> UpdateAsync(HttpClient device, TeamDetailsResponse team, string nameEn, string? description = null) =>
+        await SaveAsync(device, await GetAsync(device, team), nameEn, description);
+
+    // "opened" = the team as this person saw it.
+    private static Task<HttpResponseMessage> SaveAsync(HttpClient device, TeamDetailsResponse opened, string nameEn, string? description = null) =>
+        device.PutAsJsonAsync($"{TeamsUrl}/{opened.TeamId}", new { nameEn, description, rowVersion = opened.RowVersion });
 
     private static Task<HttpResponseMessage> RemoveAsync(HttpClient device, TeamDetailsResponse team, EmployeeResponse person) =>
         device.PostAsync($"{TeamsUrl}/{team.TeamId}/members/{person.EmployeeId}/remove", null);
@@ -321,6 +326,37 @@ public class TeamTests : DepartmentTestBase
         await NewTeamAsync(crew, "Tech Support", crew.Ali);   // the old name is free
     }
 
+    [Fact]   // rows 33 to 35
+    public async Task Edit_Should_BeRefused_WhenSomebodyElseSavedFirst()
+    {
+        var crew = await NewCrewAsync();
+        var tarekDevice = await SignInAsEmployeeAsync(crew.Tarek);
+        var team = await NewTeamAsync(crew, "Tech Support", crew.Ali);
+        var (heba, tarek) = (await GetAsync(crew.HebaDevice, team), await GetAsync(tarekDevice, team));   // both open the form
+
+        // Adding people is not a change of the name, so it does not stop Tarek.
+        await DoneAsync(AddMembersAsync(crew.HebaDevice, team, crew.Nour));
+        await DoneAsync(SaveAsync(tarekDevice, tarek, "IT Support", "Written by Tarek"));
+
+        var error = await ReadErrorAsync(await SaveAsync(crew.HebaDevice, heba, "Tech Support", "Written by Heba"), HttpStatusCode.Conflict);
+        Assert.Equal(ErrorCodes.ChangedBySomebodyElse, error.Code);
+        var now = await GetAsync(crew.HebaDevice, team);
+        Assert.Equal(("IT Support", "Written by Tarek"), (now.NameEn, now.Description));   // Tarek's change is still there
+        Assert.Equal("Help Desk", (await DoneAsync(SaveAsync(crew.HebaDevice, now, "Help Desk"))).NameEn);   // she opened it again
+
+        // The answer of a save has the new version, so the same person can save again without opening it.
+        var saved = await DoneAsync(SaveAsync(crew.HebaDevice, await GetAsync(crew.HebaDevice, team), "One"));
+        await DoneAsync(SaveAsync(crew.HebaDevice, saved, "Two"));
+
+        // At the same moment: one of them wins, and the other one is told.
+        var open = await GetAsync(crew.HebaDevice, team);
+        var answers = await Task.WhenAll(SaveAsync(crew.HebaDevice, open, "Three"), SaveAsync(tarekDevice, open, "Four"));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], answers.Select(a => a.StatusCode).Order());
+
+        await ReadErrorAsync(await crew.HebaDevice.PutAsJsonAsync($"{TeamsUrl}/{team.TeamId}", new { nameEn = "No version" }), HttpStatusCode.BadRequest);
+        await ReadErrorAsync(await crew.HebaDevice.PutAsJsonAsync($"{TeamsUrl}/{team.TeamId}", new { nameEn = "Wrong version", rowVersion = "?" }), HttpStatusCode.BadRequest);
+    }
+
     [Fact]   // rows 23 to 25
     public async Task Member_Should_BeRemoved_ButNotTheKeyPersonOfAnActiveTeam()
     {
@@ -414,7 +450,7 @@ public class TeamTests : DepartmentTestBase
             (await SignInAsEmployeeAsync(crew.Ali), HttpStatusCode.NotFound)   // a member
         })
         {
-            await ReadErrorAsync(await UpdateAsync(device, team, "Mine"), status);
+            await ReadErrorAsync(await SaveAsync(device, team, "Mine"), status);
             await ReadErrorAsync(await RemoveAsync(device, team, crew.Nour), status);
             await ReadErrorAsync(await DeactivateAsync(device, team), status);
         }

@@ -27,6 +27,7 @@ public class TeamResponse
 // One team, with its people.
 public class TeamDetailsResponse : TeamResponse
 {
+    public byte[] RowVersion { get; set; } = [];   // the screen sends it back when it saves the name or the description
     public string? DeactivatedByName { get; set; }
     public string? DeactivationReason { get; set; }   // only for the manager and the supervisors of the department
     public List<TeamMemberResponse> Members { get; set; } = [];   // the Key Person first

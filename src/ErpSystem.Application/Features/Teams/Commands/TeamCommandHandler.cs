@@ -67,6 +67,7 @@ public class TeamCommandHandler :
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             var team = await _access.FindToChangeAsync(request.TeamId, cancellationToken);
+            RowVersionCheck.ThrowIfChanged(team.RowVersion, request.RowVersion);
 
             var oldName = team.NameEn;
             team.NameEn = request.NameEn.Trim();
