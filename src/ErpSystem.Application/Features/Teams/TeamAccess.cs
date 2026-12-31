@@ -46,6 +46,8 @@ public class TeamAccess
             throw new NotFoundException("This team does not exist.");
 
         team.CanEdit = CanEdit(me, team.DepartmentId);
+        if (!team.CanEdit)
+            team.DeactivationReason = null;   // HR sees that the team was closed, but not why
         return team;
     }
 

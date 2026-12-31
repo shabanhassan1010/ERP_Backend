@@ -11,6 +11,8 @@ public static class NotificationTypes
     public const string NewReport = "NEW_REPORT";       // to a manager: somebody reports to you now
     public const string ManagerChanged = "MANAGER_CHANGED";     // to an employee: you report to somebody else now
     public const string TeamMemberAdded = "TEAM_MEMBER_ADDED";   // to the person
+    public const string TeamMemberRemoved = "TEAM_MEMBER_REMOVED";   // to the person
+    public const string TeamDeactivated = "TEAM_DEACTIVATED";    // to everybody who was in the team
     public const string KeyPersonChanged = "KEY_PERSON_CHANGED"; // to the new and to the old Key Person of a team
     public const string KeyPersonMissing = "KEY_PERSON_MISSING"; // to the manager and the supervisors of the department
     public const string LoginStillDisabled = "LOGIN_STILL_DISABLED";   // to the admins: somebody came back
