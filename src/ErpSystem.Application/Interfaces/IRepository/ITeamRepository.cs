@@ -7,8 +7,8 @@ namespace ErpSystem.Application.Interfaces.IRepository;
 public interface ITeamRepository
 {
     // To show
-    // onlyDepartmentId = the department of a manager or a supervisor. null = HR, who sees all of them.
-    Task<PagedResult<TeamResponse>> GetPageAsync(PagedQuery query, int? departmentId, int? onlyDepartmentId, CancellationToken cancellationToken);
+    // onlyMemberId = only the teams this person is in now. null = all of the department.
+    Task<PagedResult<TeamResponse>> GetPageAsync(PagedQuery query, int departmentId, int? onlyMemberId, CancellationToken cancellationToken);
     Task<TeamDetailsResponse?> GetAsync(int id, CancellationToken cancellationToken);
 
     // The active supervisors and employees of the department who are not in the team.

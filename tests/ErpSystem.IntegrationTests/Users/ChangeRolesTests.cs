@@ -73,7 +73,7 @@ public class ChangeRolesTests : ApiTestBase
 
         Assert.Equal(["Employee", "HrAdmin"], user.Roles);
         await RefreshAsync(heba);
-        Assert.Equal(["dashboard", "people", "profile", "teams", "tickets"], await PagesAsync(heba));   // the test employee is an owner, so there is a dashboard
+        Assert.Equal(["dashboard", "people", "profile", "tickets"], await PagesAsync(heba));   // the test employee is an owner, so there is a dashboard
         Assert.Equal(HttpStatusCode.Created, (await AddCompanyAsync(heba)).StatusCode);
     }
 

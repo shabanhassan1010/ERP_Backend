@@ -3,10 +3,10 @@ using ErpSystem.Domain.Enums;
 namespace ErpSystem.Application.Features.Me;
 
 // Which pages a person has. This is for the menu only: each endpoint has its own [Authorize], and that is the real lock.
-// It depends on the login role. The dashboard and the teams also depend on the position.
+// It depends on the login role. The dashboard also depends on the position, and the teams depend only on the position and on being in one.
 public static class PageList
 {
-    public static List<string> For(IReadOnlyCollection<string> roles, PositionLevel? position)
+    public static List<string> For(IReadOnlyCollection<string> roles, PositionLevel? position, bool isInATeam)
     {
         var pages = new List<string> { PageKeys.Profile };   // everyone has it
 
@@ -23,8 +23,8 @@ public static class PageList
         if (isHrAdmin || isSystemAdmin)
             pages.Add(PageKeys.People);
 
-        // HR looks at the teams. The manager and the supervisors make them.
-        if (isHrAdmin || position is PositionLevel.Manager or PositionLevel.Supervisor)
+        // The manager and the supervisors, each for their own department. A member only looks at the teams they are in.
+        if (isInATeam || position is PositionLevel.Manager or PositionLevel.Supervisor)
             pages.Add(PageKeys.Teams);
 
         if (isSystemAdmin)

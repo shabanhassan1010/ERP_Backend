@@ -50,7 +50,7 @@ public class MyAccessTests : ApiTestBase
 
         var access = await ReadAccessAsync(await SignInAsync(heba));
 
-        Assert.Equal([PageKeys.Profile, PageKeys.Dashboard, PageKeys.Tickets, PageKeys.People, PageKeys.Teams], access.Pages);
+        Assert.Equal([PageKeys.Profile, PageKeys.Dashboard, PageKeys.Tickets, PageKeys.People], access.Pages);
         Assert.Equal(PageKeys.Dashboard, access.HomePage);
         Assert.Equal(["Employee", "HrAdmin"], access.Roles);
         Assert.Equal(heba.UserName, access.UserName);

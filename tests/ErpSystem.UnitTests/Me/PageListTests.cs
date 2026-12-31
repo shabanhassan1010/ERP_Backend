@@ -12,16 +12,24 @@ public class PageListTests
     [InlineData("Employee", PositionLevel.Supervisor, "profile,dashboard,tickets,teams")]
     [InlineData("Employee", PositionLevel.Manager, "profile,dashboard,tickets,teams")]
     [InlineData("Employee", PositionLevel.Owner, "profile,dashboard,tickets")]
-    [InlineData("HrAdmin", null, "profile,dashboard,people,teams")]
-    [InlineData("HrAdmin,Employee", PositionLevel.Employee, "profile,dashboard,tickets,people,teams")]
+    [InlineData("HrAdmin", null, "profile,dashboard,people")]
+    [InlineData("HrAdmin,Employee", PositionLevel.Employee, "profile,dashboard,tickets,people")]   // the role alone gives no teams
     [InlineData("SystemAdmin", null, "profile,dashboard,people,users,work-domains")]
     [InlineData("SystemAdmin,Employee", PositionLevel.Employee, "profile,dashboard,tickets,people,users,work-domains")]
     [InlineData("SystemAdmin,HrAdmin,Employee", PositionLevel.Supervisor, "profile,dashboard,tickets,people,teams,users,work-domains")]   // each page only once
     public void For_Should_GiveThePagesOfTheRolesAndThePosition(string roles, PositionLevel? position, string pages)
     {
-        var result = PageList.For(roles.Split(',', StringSplitOptions.RemoveEmptyEntries), position);
+        var result = PageList.For(roles.Split(',', StringSplitOptions.RemoveEmptyEntries), position, isInATeam: false);
 
         Assert.Equal(pages.Split(','), result);
         Assert.Equal(pages.Contains("dashboard") ? "dashboard" : "profile", PageList.HomeOf(result));
+    }
+
+    [Theory]
+    [InlineData(PositionLevel.Employee, "profile,tickets,teams")]
+    [InlineData(PositionLevel.Supervisor, "profile,dashboard,tickets,teams")]   // only once
+    public void For_Should_GiveTheTeams_ToAMember(PositionLevel position, string pages)
+    {
+        Assert.Equal(pages.Split(','), PageList.For(["Employee"], position, isInATeam: true));
     }
 }

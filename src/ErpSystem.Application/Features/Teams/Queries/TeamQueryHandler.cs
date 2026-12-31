@@ -25,12 +25,12 @@ public class TeamQueryHandler :
     public async Task<PagedResult<TeamResponse>> Handle(GetTeamsQuery request, CancellationToken cancellationToken)
     {
         var me = await _access.GetMeAsync(cancellationToken);
-        if (!TeamAccess.SeesEveryTeam(me) && !TeamAccess.LeadsADepartment(me))
-            throw new ForbiddenException("Only HR, and the manager and supervisors of a department, can see the teams.");
+        if (!TeamAccess.LeadsADepartment(me) && me.Place?.IsInATeam != true)
+            throw new ForbiddenException("You are not in a team.");
 
-        // HR sees every department. A manager or a supervisor sees only their own.
-        int? onlyDepartmentId = TeamAccess.SeesEveryTeam(me) ? null : me.Place!.DepartmentId;
-        var page = await _unitOfWork.Teams.GetPageAsync(request, request.DepartmentId, onlyDepartmentId, cancellationToken);
+        // The manager and the supervisors see the teams of their department. A member sees only the teams they are in.
+        int? onlyMemberId = TeamAccess.LeadsADepartment(me) ? null : me.Place!.EmployeeId;
+        var page = await _unitOfWork.Teams.GetPageAsync(request, me.Place!.DepartmentId, onlyMemberId, cancellationToken);
         foreach (var team in page.Items)
             team.CanEdit = TeamAccess.CanEdit(me, team.DepartmentId);
         return page;
@@ -44,6 +44,8 @@ public class TeamQueryHandler :
     public async Task<List<PossibleMemberResponse>> Handle(GetPossibleMembersQuery request, CancellationToken cancellationToken)
     {
         var team = await _access.GetTeamAsync(request.TeamId, cancellationToken);
+        if (!team.CanEdit)
+            throw new ForbiddenException("Only the manager and the supervisors of the department can change its teams.");
         return await _unitOfWork.Teams.GetPossibleMembersAsync(team.TeamId, team.DepartmentId, cancellationToken);
     }
 }

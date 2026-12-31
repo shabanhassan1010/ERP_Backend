@@ -117,13 +117,14 @@ public class Notifier
     }
 
     #region Teams
-    // No page for a member: the page Teams is for those who lead the department, so a click would only say "forbidden".
+    // A click opens the team, because a member may look at it.
     public async Task TeamMembersAddedAsync(Team team, List<int> employeeIds, CancellationToken cancellationToken)
     {
         var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync(employeeIds, cancellationToken);
-        await SendAsync(NotificationTypes.TeamMemberAdded, logins.Values.ToList(), "You joined a team", team.NameEn, null, team.TeamId, cancellationToken);
+        await SendAsync(NotificationTypes.TeamMemberAdded, logins.Values.ToList(), "You joined a team", team.NameEn, PageKeys.Teams, team.TeamId, cancellationToken);
     }
 
+    // No page: the team is not theirs any more, so a click would only say that it does not exist.
     public async Task TeamMemberRemovedAsync(Team team, int employeeId, CancellationToken cancellationToken)
     {
         var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employeeId], cancellationToken);
@@ -146,7 +147,7 @@ public class Notifier
         {
             var title = employeeId == newEmployeeId ? $"You are the Key Person of {team.NameEn}" : $"You are not the Key Person of {team.NameEn} any more";
             var body = employeeId == newEmployeeId ? "You get the tickets of the team and give them out." : "You stay in the team as a member.";
-            await SendAsync(NotificationTypes.KeyPersonChanged, [userId], title, body, null, team.TeamId, cancellationToken);
+            await SendAsync(NotificationTypes.KeyPersonChanged, [userId], title, body, PageKeys.Teams, team.TeamId, cancellationToken);
         }
     }
 

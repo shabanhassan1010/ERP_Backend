@@ -7,10 +7,8 @@ using MediatR;
 
 namespace ErpSystem.Application.Features.Teams.Queries;
 
-public class GetTeamsQuery : PagedQuery, IRequest<PagedResult<TeamResponse>>
-{
-    public int? DepartmentId { get; set; }   // for HR. A manager or a supervisor gets their own department in any case
-}
+// No department here: it is the one of the manager or the supervisor who asks.
+public class GetTeamsQuery : PagedQuery, IRequest<PagedResult<TeamResponse>>;
 
 public class GetTeamsQueryValidator : AbstractValidator<GetTeamsQuery>
 {

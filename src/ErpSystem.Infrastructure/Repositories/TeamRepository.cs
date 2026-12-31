@@ -20,15 +20,12 @@ public class TeamRepository : ITeamRepository
     }
 
     #region To show
-    public async Task<PagedResult<TeamResponse>> GetPageAsync(PagedQuery query, int? departmentId, int? onlyDepartmentId, CancellationToken cancellationToken)
+    public async Task<PagedResult<TeamResponse>> GetPageAsync(PagedQuery query, int departmentId, int? onlyMemberId, CancellationToken cancellationToken)
     {
-        var teams = _context.Teams.AsQueryable();
+        var teams = _context.Teams.Where(t => t.DepartmentId == departmentId);
 
-        if (departmentId is not null)
-            teams = teams.Where(t => t.DepartmentId == departmentId);
-
-        if (onlyDepartmentId is not null)
-            teams = teams.Where(t => t.DepartmentId == onlyDepartmentId);
+        if (onlyMemberId is not null)
+            teams = teams.Where(t => t.Members.Any(m => m.EmployeeId == onlyMemberId && m.ValidTo == null));
 
         if (query.IsActive is not null)
             teams = teams.Where(t => t.IsActive == query.IsActive);
