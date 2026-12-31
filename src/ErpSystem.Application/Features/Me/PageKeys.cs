@@ -7,6 +7,7 @@ public static class PageKeys
     public const string Dashboard = "dashboard";         // numbers, different for each role and position
     public const string Tickets = "tickets";
     public const string People = "people";               // employees and departments
+    public const string Teams = "teams";                 // the teams of a department
     public const string Users = "users";                 // logins and their roles
     public const string WorkDomains = "work-domains";    // which departments offer a service
 }

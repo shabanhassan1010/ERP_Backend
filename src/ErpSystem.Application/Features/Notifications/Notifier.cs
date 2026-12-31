@@ -6,6 +6,7 @@ using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Models.Collaboration;
 using ErpSystem.Domain.Models.Organisation;
+using ErpSystem.Domain.Models.Teams;
 #endregion
 
 namespace ErpSystem.Application.Features.Notifications;
@@ -114,6 +115,33 @@ public class Notifier
         else
             await SendAsync(NotificationTypes.LoginStillDisabled, admins, "An employee came back", $"{who}. The login is still disabled.", PageKeys.Users, employee.EmployeeId, cancellationToken);
     }
+
+    #region Teams
+    // No page for a member: the page Teams is for those who lead the department, so a click would only say "forbidden".
+    public async Task TeamMembersAddedAsync(Team team, List<int> employeeIds, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync(employeeIds, cancellationToken);
+        await SendAsync(NotificationTypes.TeamMemberAdded, logins.Values.ToList(), "You joined a team", team.NameEn, null, team.TeamId, cancellationToken);
+    }
+
+    public async Task KeyPersonChangedAsync(Team team, int newEmployeeId, int? oldEmployeeId, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync(oldEmployeeId is null ? [newEmployeeId] : [newEmployeeId, oldEmployeeId.Value], cancellationToken);
+        foreach (var (employeeId, userId) in logins)
+        {
+            var title = employeeId == newEmployeeId ? $"You are the Key Person of {team.NameEn}" : $"You are not the Key Person of {team.NameEn} any more";
+            var body = employeeId == newEmployeeId ? "You get the tickets of the team and give them out." : "You stay in the team as a member.";
+            await SendAsync(NotificationTypes.KeyPersonChanged, [userId], title, body, null, team.TeamId, cancellationToken);
+        }
+    }
+
+    public async Task KeyPersonMissingAsync(Team team, string whoLeft, CancellationToken cancellationToken)
+    {
+        var leads = await _unitOfWork.Users.GetIdsOfDepartmentLeadsAsync(team.DepartmentId, cancellationToken);
+        await SendAsync(NotificationTypes.KeyPersonMissing, leads, $"{team.NameEn} has no Key Person",
+            $"{whoLeft} is not in the team any more. Choose another Key Person.", PageKeys.Teams, team.TeamId, cancellationToken);
+    }
+    #endregion
 
     #region Private Methods
     private async Task SendAsync(string type, List<Guid> userIds, string title, string body, string? pageKey, long? recordId, CancellationToken cancellationToken)

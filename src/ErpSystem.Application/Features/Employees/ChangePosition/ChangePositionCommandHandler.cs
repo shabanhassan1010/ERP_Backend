@@ -1,6 +1,7 @@
 #region
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Notifications;
+using ErpSystem.Application.Features.Teams;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Exceptions;
@@ -16,14 +17,16 @@ public class ChangePositionCommandHandler :
 {
     #region Constructor
     private readonly IUnitOfWork _unitOfWork;
+    private readonly TeamLeaver _teamLeaver;
     private readonly EmployeeLocker _locker;
     private readonly PositionChangePlanner _planner;
     private readonly DepartmentLeads _departmentLeads;
     private readonly Notifier _notifier;
 
-    public ChangePositionCommandHandler(IUnitOfWork unitOfWork, EmployeeLocker locker, PositionChangePlanner planner, DepartmentLeads departmentLeads, Notifier notifier)
+    public ChangePositionCommandHandler(IUnitOfWork unitOfWork, TeamLeaver teamLeaver, EmployeeLocker locker, PositionChangePlanner planner, DepartmentLeads departmentLeads, Notifier notifier)
     {
         _unitOfWork = unitOfWork;
+        _teamLeaver = teamLeaver;
         _locker = locker;
         _planner = planner;
         _departmentLeads = departmentLeads;
@@ -81,6 +84,8 @@ public class ChangePositionCommandHandler :
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             await _departmentLeads.UpdateAsync(employee.DepartmentId, cancellationToken);
+            if (employee.PositionLevel == PositionLevel.Manager)   // the manager of a department is not in its teams
+                await _teamLeaver.LeaveAllAsync(employee, MembershipEndReason.RoleChanged, cancellationToken);
 
             // 6. Who is told.
             moved = [.. plan.Reports.Select(r => r.Employee).Where(e => e.ManagerEmployeeId != employee.EmployeeId), .. plan.Waiting];

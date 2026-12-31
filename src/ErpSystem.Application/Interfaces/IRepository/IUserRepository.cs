@@ -63,6 +63,9 @@ public interface IUserRepository
     // Employee id and user id, only for those with a login that is not disabled.
     Task<Dictionary<int, Guid>> GetIdsOfEmployeesAsync(IReadOnlyCollection<int> employeeIds, CancellationToken cancellationToken);
 
+    // The manager and every supervisor of a department, by their position today. Without the disabled logins.
+    Task<List<Guid>> GetIdsOfDepartmentLeadsAsync(int departmentId, CancellationToken cancellationToken);
+
     // The managers and supervisors of a department today, and the person that the new employee reports to. Those without a login are not in the list.
     Task<List<Guid>> GetDepartmentManagersAsync(int departmentId, int? managerEmployeeId, CancellationToken cancellationToken);
 

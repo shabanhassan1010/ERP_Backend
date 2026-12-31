@@ -12,6 +12,7 @@ public interface IUnitOfWork
     IDepartmentRepository Departments { get; }
     IJobTitleRepository JobTitles { get; }
     IEmployeeRepository Employees { get; }
+    ITeamRepository Teams { get; }
     INotificationRepository Notifications { get; }
     IDashboardRepository Dashboard { get; }
 

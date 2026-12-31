@@ -19,6 +19,14 @@ public class TeamMember : AuditableEntity
     public int? EndedBy { get; set; }
     public MembershipEndReason? EndReason { get; set; }
 
+    // The row stays as history. A new role is a new row.
+    public void End(DateTime at, int? endedBy, MembershipEndReason reason)
+    {
+        ValidTo = at;
+        EndedBy = endedBy;
+        EndReason = reason;
+    }
+
     public Team Team { get; set; } = null!;
     public Employee Employee { get; set; } = null!;
     public TeamRole TeamRole { get; set; } = null!;
