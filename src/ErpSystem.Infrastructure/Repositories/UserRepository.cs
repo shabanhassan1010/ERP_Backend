@@ -123,7 +123,10 @@ public class UserRepository : IUserRepository
                 u.Employee == null || !u.Employee.IsActive
                     ? null
                     : new UserPlace(u.Employee.EmployeeId, u.Employee.PositionLevel, u.Employee.CompanyId, u.Employee.DepartmentId,
-                        _context.TeamMembers.Any(m => m.EmployeeId == u.Employee.EmployeeId && m.ValidTo == null))))
+                        _context.TeamMembers.Any(m => m.EmployeeId == u.Employee.EmployeeId && m.ValidTo == null),
+                        _context.WorkDomains.Any(w => w.OwnerDepartmentId == u.Employee.DepartmentId
+                            && (u.Employee.PositionLevel == PositionLevel.Manager
+                                || w.Staff.Any(s => s.EmployeeId == u.Employee.EmployeeId && s.Role == WorkDomainRole.Admin && s.ValidTo == null))))))
             .FirstOrDefaultAsync(cancellationToken);
     }
     #endregion

@@ -7,6 +7,7 @@ using ErpSystem.Application.Features.Employees.ChangePosition;
 using ErpSystem.Application.Features.Employees.Transfer;
 using ErpSystem.Application.Features.Notifications;
 using ErpSystem.Application.Features.Teams;
+using ErpSystem.Application.Features.WorkDomains;
 using ErpSystem.Application.Features.Users;
 using ErpSystem.Application.Interfaces;
 using FluentValidation;
@@ -38,6 +39,8 @@ public static class ModuleApplicationDependencies
         services.AddScoped<TransferPlanner>();
         services.AddScoped<TeamAccess>();
         services.AddScoped<TeamLeaver>();
+        services.AddScoped<WorkDomainAccess>();
+        services.AddScoped<ServiceRoleLeaver>();
         services.AddScoped<LoginCreator>();
         services.AddScoped<EmployeeLink>();
         services.AddScoped<LastAdminRule>();

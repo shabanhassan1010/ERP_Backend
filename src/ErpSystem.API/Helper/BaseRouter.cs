@@ -103,4 +103,14 @@ public static class BaseRouter
         public const string Activate = Id + "/activate";
         public const string Deactivate = Id + "/deactivate";
     }
+
+    // A department that offers a service
+    public static class WorkDomainRouter
+    {
+        public const string Base = Rule + "/work-domains";
+        public const string Id = Base + "/{id:int}";
+        public const string PossibleStaff = Id + "/possible-staff";
+        public const string Staff = Id + "/staff";
+        public const string EndStaff = Staff + "/{staffId:int}/end";
+    }
 }

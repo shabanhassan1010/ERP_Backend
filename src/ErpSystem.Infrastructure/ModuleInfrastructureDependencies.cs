@@ -73,6 +73,7 @@ public static class ModuleInfrastructureDependencies
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
+        services.AddScoped<IWorkDomainRepository, WorkDomainRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         #endregion

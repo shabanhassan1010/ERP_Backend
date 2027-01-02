@@ -19,7 +19,7 @@ public class PageListTests
     [InlineData("SystemAdmin,HrAdmin,Employee", PositionLevel.Supervisor, "profile,dashboard,tickets,people,teams,users,work-domains")]   // each page only once
     public void For_Should_GiveThePagesOfTheRolesAndThePosition(string roles, PositionLevel? position, string pages)
     {
-        var result = PageList.For(roles.Split(',', StringSplitOptions.RemoveEmptyEntries), position, isInATeam: false);
+        var result = PageList.For(roles.Split(',', StringSplitOptions.RemoveEmptyEntries), position, isInATeam: false, hasWorkDomain: false);
 
         Assert.Equal(pages.Split(','), result);
         Assert.Equal(pages.Contains("dashboard") ? "dashboard" : "profile", PageList.HomeOf(result));
@@ -30,6 +30,14 @@ public class PageListTests
     [InlineData(PositionLevel.Supervisor, "profile,dashboard,tickets,teams")]   // only once
     public void For_Should_GiveTheTeams_ToAMember(PositionLevel position, string pages)
     {
-        Assert.Equal(pages.Split(','), PageList.For(["Employee"], position, isInATeam: true));
+        Assert.Equal(pages.Split(','), PageList.For(["Employee"], position, isInATeam: true, hasWorkDomain: false));
+    }
+
+    [Theory]
+    [InlineData("Employee", PositionLevel.Manager, "profile,dashboard,tickets,teams,work-domains")]
+    [InlineData("SystemAdmin,Employee", PositionLevel.Manager, "profile,dashboard,tickets,people,teams,users,work-domains")]   // only once
+    public void For_Should_GiveTheWorkDomains_ToTheManagerAndTheSetupAdmin(string roles, PositionLevel position, string pages)
+    {
+        Assert.Equal(pages.Split(','), PageList.For(roles.Split(','), position, isInATeam: false, hasWorkDomain: true));
     }
 }

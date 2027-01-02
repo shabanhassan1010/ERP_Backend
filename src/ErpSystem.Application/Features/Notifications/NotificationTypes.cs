@@ -15,6 +15,9 @@ public static class NotificationTypes
     public const string TeamDeactivated = "TEAM_DEACTIVATED";    // to everybody who was in the team
     public const string KeyPersonChanged = "KEY_PERSON_CHANGED"; // to the new and to the old Key Person of a team
     public const string KeyPersonMissing = "KEY_PERSON_MISSING"; // to the manager and the supervisors of the department
+    public const string ServiceRoleGiven = "DOMAIN_ROLE";         // to the person: setup admin, triage or viewer
+    public const string ServiceRoleEnded = "DOMAIN_ROLE_ENDED";   // to the person
+    public const string SetupAdminMissing = "SETUP_ADMIN_MISSING";   // to the manager of the department
     public const string LoginStillDisabled = "LOGIN_STILL_DISABLED";   // to the admins: somebody came back
     public const string Welcome = "WELCOME";            // to the new employee
 }
