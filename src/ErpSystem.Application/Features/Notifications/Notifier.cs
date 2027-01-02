@@ -7,6 +7,7 @@ using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Models.Collaboration;
 using ErpSystem.Domain.Models.Organisation;
 using ErpSystem.Domain.Models.Teams;
+using ErpSystem.Domain.Models.WorkDomains;
 #endregion
 
 namespace ErpSystem.Application.Features.Notifications;
@@ -157,6 +158,49 @@ public class Notifier
         await SendAsync(NotificationTypes.KeyPersonMissing, leads, $"{team.NameEn} has no Key Person",
             $"{whoLeft} is not in the team any more. Choose another Key Person.", PageKeys.Teams, team.TeamId, cancellationToken);
     }
+    #endregion
+
+    #region Setup admin, triage and viewer
+    public async Task ServiceRoleGivenAsync(int workDomainId, string domainName, int employeeId, WorkDomainRole role, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employeeId], cancellationToken);
+        var body = role switch
+        {
+            WorkDomainRole.Admin => "You set up its statuses, priorities and categories.",
+            WorkDomainRole.Triage => "You send the tickets without a team to the right team.",
+            _ => "You can read its tickets and reports."
+        };
+
+        // Only the setup admin has the page for now. For the others a click would only say "forbidden".
+        await SendAsync(NotificationTypes.ServiceRoleGiven, logins.Values.ToList(), $"You are {NameOf(role)} of {domainName}", body,
+            role == WorkDomainRole.Admin ? PageKeys.WorkDomains : null, workDomainId, cancellationToken);
+    }
+
+    public async Task ServiceRoleEndedAsync(int workDomainId, string domainName, int employeeId, WorkDomainRole role, CancellationToken cancellationToken)
+    {
+        var logins = await _unitOfWork.Users.GetIdsOfEmployeesAsync([employeeId], cancellationToken);
+        await SendAsync(NotificationTypes.ServiceRoleEnded, logins.Values.ToList(), $"You are not {NameOf(role)} of {domainName} any more",
+            "Your work in the department stays the same.", null, workDomainId, cancellationToken);
+    }
+
+    // The manager names another one. Without a manager the system admin does it.
+    public async Task SetupAdminMissingAsync(WorkDomain domain, string whoLeft, CancellationToken cancellationToken)
+    {
+        var managers = await _unitOfWork.Departments.FindCurrentRolesAsync(domain.OwnerDepartmentId, PositionLevel.Manager, cancellationToken);
+        var people = (await _unitOfWork.Users.GetIdsOfEmployeesAsync(managers.Select(m => m.EmployeeId).ToList(), cancellationToken)).Values.ToList();
+        if (people.Count == 0)
+            people = await _unitOfWork.Users.GetIdsInRoleAsync(AppRole.SystemAdmin, cancellationToken);
+
+        await SendAsync(NotificationTypes.SetupAdminMissing, people, $"{domain.NameEn} has no setup admin",
+            $"{whoLeft} does not work in the department any more. Name another one.", PageKeys.WorkDomains, domain.WorkDomainId, cancellationToken);
+    }
+
+    private static string NameOf(WorkDomainRole role) => role switch
+    {
+        WorkDomainRole.Admin => "the setup admin",
+        WorkDomainRole.Triage => "triage",
+        _ => "a viewer"
+    };
     #endregion
 
     #region Private Methods

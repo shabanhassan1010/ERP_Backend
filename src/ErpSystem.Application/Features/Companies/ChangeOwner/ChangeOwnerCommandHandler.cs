@@ -4,6 +4,7 @@ using ErpSystem.Application.Features.Employees;
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Notifications;
 using ErpSystem.Application.Features.Teams;
+using ErpSystem.Application.Features.WorkDomains;
 using ErpSystem.Application.Features.Users;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
@@ -22,6 +23,7 @@ public class ChangeOwnerCommandHandler :
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
     private readonly TeamLeaver _teamLeaver;
+    private readonly ServiceRoleLeaver _serviceRoleLeaver;
     private readonly ReportingLine _reportingLine;
     private readonly DepartmentLeads _departmentLeads;
     private readonly EmployeeCodeMaker _codeMaker;
@@ -32,11 +34,12 @@ public class ChangeOwnerCommandHandler :
     #endregion
 
     #region Constructor
-    public ChangeOwnerCommandHandler(IUnitOfWork unitOfWork, TeamLeaver teamLeaver, ReportingLine reportingLine, DepartmentLeads departmentLeads, EmployeeCodeMaker codeMaker,
+    public ChangeOwnerCommandHandler(IUnitOfWork unitOfWork, TeamLeaver teamLeaver, ServiceRoleLeaver serviceRoleLeaver, ReportingLine reportingLine, DepartmentLeads departmentLeads, EmployeeCodeMaker codeMaker,
                                      LoginCloser loginCloser, Notifier notifier, ICurrentUser currentUser, ILogger<ChangeOwnerCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
         _teamLeaver = teamLeaver;
+        _serviceRoleLeaver = serviceRoleLeaver;
         _reportingLine = reportingLine;
         _departmentLeads = departmentLeads;
         _codeMaker = codeMaker;
@@ -101,6 +104,8 @@ public class ChangeOwnerCommandHandler :
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             await _departmentLeads.UpdateAsync(oldDepartmentId, cancellationToken);   // the place there is free now
             await _teamLeaver.LeaveAllAsync(newOwner, MembershipEndReason.RoleChanged, cancellationToken);
+            foreach (var person in new[] { oldOwner, newOwner })
+                await _serviceRoleLeaver.EndRolesOutsideTheDepartmentAsync(person, cancellationToken);
 
             // 6. The login of the old owner. After the save, because from then on no admin can link a login to this person.
             var loginId = await _unitOfWork.Employees.GetLoginIdAsync(oldOwnerId, cancellationToken);

@@ -2,6 +2,7 @@
 using ErpSystem.Application.Features.Employees.DTOs;
 using ErpSystem.Application.Features.Notifications;
 using ErpSystem.Application.Features.Teams;
+using ErpSystem.Application.Features.WorkDomains;
 using ErpSystem.Application.Interfaces;
 using ErpSystem.Domain.Enums;
 using ErpSystem.Domain.Exceptions;
@@ -19,6 +20,7 @@ public class TransferCommandHandler :
     #region Fields
     private readonly IUnitOfWork _unitOfWork;
     private readonly TeamLeaver _teamLeaver;
+    private readonly ServiceRoleLeaver _serviceRoleLeaver;
     private readonly EmployeeLocker _locker;
     private readonly TransferPlanner _planner;
     private readonly EmployeeCodeMaker _codeMaker;
@@ -29,11 +31,12 @@ public class TransferCommandHandler :
     #endregion
 
     #region Constructor
-    public TransferCommandHandler(IUnitOfWork unitOfWork, TeamLeaver teamLeaver, EmployeeLocker locker, TransferPlanner planner, EmployeeCodeMaker codeMaker, DepartmentLeads departmentLeads,
+    public TransferCommandHandler(IUnitOfWork unitOfWork, TeamLeaver teamLeaver, ServiceRoleLeaver serviceRoleLeaver, EmployeeLocker locker, TransferPlanner planner, EmployeeCodeMaker codeMaker, DepartmentLeads departmentLeads,
                                   Notifier notifier, ICurrentUser currentUser, ILogger<TransferCommandHandler> logger)
     {
         _unitOfWork = unitOfWork;
         _teamLeaver = teamLeaver;
+        _serviceRoleLeaver = serviceRoleLeaver;
         _locker = locker;
         _planner = planner;
         _codeMaker = codeMaker;
@@ -109,6 +112,7 @@ public class TransferCommandHandler :
             await _departmentLeads.UpdateAsync(oldDepartmentId, cancellationToken);
             await _departmentLeads.UpdateAsync(employee.DepartmentId, cancellationToken);
             await _teamLeaver.LeaveAllAsync(employee, MembershipEndReason.LeftDepartment, cancellationToken);
+            await _serviceRoleLeaver.EndRolesOutsideTheDepartmentAsync(employee, cancellationToken);
 
             // 6. Who is told.
             moved = [.. plan.Reports.Select(r => r.Employee), .. plan.Waiting];

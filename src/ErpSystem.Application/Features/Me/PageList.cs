@@ -6,7 +6,7 @@ namespace ErpSystem.Application.Features.Me;
 // It depends on the login role. The dashboard also depends on the position, and the teams depend only on the position and on being in one.
 public static class PageList
 {
-    public static List<string> For(IReadOnlyCollection<string> roles, PositionLevel? position, bool isInATeam)
+    public static List<string> For(IReadOnlyCollection<string> roles, PositionLevel? position, bool isInATeam, bool hasWorkDomain)
     {
         var pages = new List<string> { PageKeys.Profile };   // everyone has it
 
@@ -28,10 +28,11 @@ public static class PageList
             pages.Add(PageKeys.Teams);
 
         if (isSystemAdmin)
-        {
             pages.Add(PageKeys.Users);
+
+        // The system admin: every department. The manager and the setup admin: their own, when it offers a service.
+        if (isSystemAdmin || hasWorkDomain)
             pages.Add(PageKeys.WorkDomains);
-        }
 
         return pages;
     }
